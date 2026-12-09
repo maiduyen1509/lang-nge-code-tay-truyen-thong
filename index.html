@@ -1,0 +1,3450 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Làng nghề code truyền thống</title>
+  <!-- Google Fonts: Plus Jakarta Sans hỗ trợ tiếng Việt hiện đại -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Firebase Compat SDK (Chạy trực tiếp trên HTML không cần bundler, tự động fallback nếu chưa điền key) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+  <script>
+    /* Cấu hình Tailwind đọc màu động từ biến CSS để đổi Theme theo từng User */
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            canvas: 'rgb(var(--theme-canvas-rgb) / <alpha-value>)',
+            forest: {
+              DEFAULT: 'rgb(var(--theme-primary-rgb) / <alpha-value>)',
+              dark: 'rgb(var(--theme-primary-dark-rgb) / <alpha-value>)',
+              light: 'rgb(var(--theme-light-rgb) / <alpha-value>)',
+              subtle: 'rgb(var(--theme-subtle-rgb) / <alpha-value>)'
+            },
+            slateBlue: {
+              DEFAULT: '#8E9BAE',
+              light: '#E9EEF4',
+              dark: '#5B677A'
+            },
+            ink: '#1E293B'
+          },
+          boxShadow: {
+            'soft': '0 12px 32px -8px rgb(var(--theme-primary-rgb) / 0.10)',
+            'pill': '0 16px 36px -6px rgba(30, 41, 59, 0.12)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* ================= BIẾN MÀU GIAO DIỆN ĐỘNG (THEME PER USER) ================= */
+    :root {
+      --theme-primary-rgb: 61 107 53;
+      --theme-primary-dark-rgb: 45 82 39;
+      --theme-light-rgb: 228 237 224;
+      --theme-subtle-rgb: 241 246 239;
+      --theme-canvas-rgb: 248 250 247;
+      --theme-body-bg: #E6ECE4;
+      --theme-pill-bar: #A3B899;
+      --theme-study-from: #EAF1E6;
+      --theme-study-via: #F3F7F0;
+      --theme-study-to: #E2ECE9;
+    }
+
+    body {
+      background-color: var(--theme-body-bg);
+      color: #1E293B;
+      scroll-behavior: smooth;
+      transition: background-color 0.35s ease;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgb(var(--theme-canvas-rgb)); }
+    ::-webkit-scrollbar-thumb { background: rgb(var(--theme-primary-rgb) / 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgb(var(--theme-primary-rgb)); }
+
+    .card-gradient-overlay {
+      background: linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.2) 50%, rgba(15, 23, 42, 0.88) 100%);
+    }
+    .study-gradient-bg {
+      background: linear-gradient(135deg, var(--theme-study-from) 0%, var(--theme-study-via) 50%, var(--theme-study-to) 100%);
+    }
+    .pill-bar-bg {
+      background-color: var(--theme-pill-bar);
+    }
+    .fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    .bubble-pop {
+      animation: bubblePop 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes bubblePop {
+      0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+  </style>
+</head>
+<body class="min-h-screen py-4 px-2 sm:px-6 lg:px-10 antialiased selection:bg-forest selection:text-white">
+
+  <!-- ================= TOAST THÔNG BÁO NỔI (HỖ TRỢ NÚT HOÀN TÁC) ================= -->
+  <div id="liveToast" class="fixed top-5 right-5 z-[70] hidden bg-forest text-white px-4 py-2.5 rounded-full shadow-pill text-xs font-bold flex items-center gap-2.5 border border-white/20 fade-in">
+    <span class="w-2 h-2 rounded-full bg-emerald-300 animate-ping"></span>
+    <span id="liveToastText">Thông báo</span>
+    <button id="liveToastUndoBtn" class="hidden ml-1 px-2.5 py-0.5 rounded-full bg-white text-forest hover:bg-forest-light text-[11px] font-extrabold transition">
+      Hoàn tác
+    </button>
+  </div>
+
+  <!-- ================= MÀN HÌNH ĐĂNG NHẬP (KHÓA TOÀN BỘ NỘI DUNG CHÍNH) ================= -->
+  <!-- Đảm bảo z-index cao (z-[60]) che hoàn toàn trang bên dưới cho đến khi đăng nhập thành công -->
+  <div id="authOverlay" class="fixed inset-0 z-[60] bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white rounded-[28px] max-w-md w-full p-7 sm:p-8 shadow-2xl border border-forest-light fade-in space-y-6">
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 rounded-2xl bg-forest text-white flex items-center justify-center mx-auto shadow-md">
+          <i data-lucide="sprout" class="w-7 h-7"></i>
+        </div>
+        <h1 class="text-2xl font-extrabold text-ink tracking-tight">Làng nghề code truyền thống</h1>
+        <p class="text-xs text-slate-500">Đăng nhập để vào không gian học tập và làm việc chung</p>
+      </div>
+
+      <!-- Chọn nhanh tài khoản của 2 người dùng chính -->
+      <div class="space-y-2">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 text-center">Chọn nhanh tài khoản</p>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="prefillLogin('duyen')" id="quickLoginDuyen" class="p-3 rounded-2xl border border-forest-light bg-forest-subtle hover:border-forest transition text-left flex items-center gap-2.5">
+            <span class="text-xl">🌿</span>
+            <div class="min-w-0">
+              <p class="text-xs font-extrabold text-ink truncate">duyen</p>
+              <p class="text-[10px] text-slate-500 truncate">Nghệ nhân Code</p>
+            </div>
+          </button>
+          <button type="button" onclick="prefillLogin('thang')" id="quickLoginThang" class="p-3 rounded-2xl border border-forest-light bg-forest-subtle hover:border-forest transition text-left flex items-center gap-2.5">
+            <span class="text-xl">🌻</span>
+            <div class="min-w-0">
+              <p class="text-xs font-extrabold text-ink truncate">thang</p>
+              <p class="text-[10px] text-slate-500 truncate">Kiến trúc sư Code</p>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1.5">Tên đăng nhập</label>
+          <input
+            id="loginUsername"
+            type="text"
+            required
+            autocomplete="username"
+            placeholder="Nhập duyen hoặc thang"
+            class="w-full px-4 py-2.5 text-sm rounded-2xl bg-forest-subtle border border-forest-light focus:outline-none focus:border-forest focus:bg-white transition"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1.5">Mật khẩu</label>
+          <input
+            id="loginPassword"
+            type="password"
+            required
+            autocomplete="current-password"
+            placeholder="Nhập mật khẩu..."
+            class="w-full px-4 py-2.5 text-sm rounded-2xl bg-forest-subtle border border-forest-light focus:outline-none focus:border-forest focus:bg-white transition"
+          />
+        </div>
+
+        <div class="flex items-center justify-between text-xs">
+          <label class="inline-flex items-center gap-2 text-slate-600 cursor-pointer select-none">
+            <!-- ĐÃ BỎ MẶC ĐỊNH CHECKED để không tự động lưu vĩnh viễn nếu người dùng muốn luôn qua màn hình đăng nhập -->
+            <input id="loginRemember" type="checkbox" class="rounded accent-forest w-4 h-4 cursor-pointer" />
+            <span>Ghi nhớ phiên đăng nhập trên thiết bị này</span>
+          </label>
+        </div>
+
+        <p id="loginErrorMsg" class="hidden text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2"></p>
+
+        <button type="submit" class="w-full py-3 rounded-full bg-forest hover:bg-forest-dark text-white text-sm font-extrabold transition shadow-md flex items-center justify-center gap-2">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>Đăng nhập vào Làng nghề</span>
+        </button>
+      </form>
+
+      <div class="text-[11px] text-slate-400 text-center bg-slate-50 rounded-2xl p-2.5 border border-slate-100">
+        Mật khẩu: <strong class="text-slate-600">duyen123</strong> (duyen) • <strong class="text-slate-600">thang123</strong> (thang)
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= KHUNG TRANG CHÍNH (ẨN CHO ĐẾN KHI ĐĂNG NHẬP THÀNH CÔNG) ================= -->
+  <div id="mainAppShell" class="hidden max-w-7xl mx-auto bg-canvas rounded-[28px] shadow-2xl border border-white/80 overflow-hidden pb-16">
+
+    <!-- ================= 1. THANH ĐIỀU HƯỚNG (NAVBAR) ================= -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-forest-light px-4 sm:px-8 py-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Logo -->
+        <a href="#" onclick="switchSection('all'); return false;" class="flex items-center gap-2.5 group">
+          <div class="w-10 h-10 rounded-2xl bg-forest flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition">
+            <i data-lucide="sprout" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <span class="text-lg sm:text-xl font-extrabold tracking-tight text-forest">Làng nghề code truyền thống</span>
+            <div class="flex items-center gap-2 -mt-0.5">
+              <p class="text-[11px] text-slate-500 hidden sm:block">Gìn giữ nghề code tay truyền thống</p>
+              <!-- Trạng thái đồng bộ Real-time -->
+              <span id="syncStatusBadge" class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Đang kết nối...
+              </span>
+            </div>
+          </div>
+        </a>
+
+        <!-- Menu các Phân khu -->
+        <nav class="flex items-center gap-1 bg-forest-subtle p-1.5 rounded-full border border-forest-light/80 overflow-x-auto max-w-full">
+          <button onclick="switchSection('all')" id="nav-all" class="nav-btn px-3 py-1.5 rounded-full text-xs font-semibold transition bg-forest text-white shadow-sm whitespace-nowrap">
+            Trang chủ
+          </button>
+          <button onclick="switchSection('notes')" id="nav-notes" class="nav-btn px-3 py-1.5 rounded-full text-xs font-semibold transition text-slate-600 hover:text-forest whitespace-nowrap">
+            Ghi chú
+          </button>
+          <button onclick="switchSection('todos')" id="nav-todos" class="nav-btn px-3 py-1.5 rounded-full text-xs font-semibold transition text-slate-600 hover:text-forest whitespace-nowrap">
+            To-do riêng
+          </button>
+          <button onclick="switchSection('docs')" id="nav-docs" class="nav-btn px-3 py-1.5 rounded-full text-xs font-semibold transition text-slate-600 hover:text-forest whitespace-nowrap">
+            Tài liệu chung
+          </button>
+          <button onclick="switchSection('gallery')" id="nav-gallery" class="nav-btn px-3 py-1.5 rounded-full text-xs font-semibold transition text-slate-600 hover:text-forest whitespace-nowrap">
+            Ngày này năm ấy
+          </button>
+          <button onclick="switchSection('music')" id="nav-music" class="nav-btn px-3 py-1.5 rounded-full text-xs font-semibold transition text-slate-600 hover:text-forest whitespace-nowrap">
+            Nhạc cổ
+          </button>
+          <button onclick="switchSection('study')" id="nav-study" class="nav-btn px-3 py-1.5 rounded-full text-xs font-semibold transition text-slate-600 hover:text-forest flex items-center gap-1.5 whitespace-nowrap">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Phòng học
+          </button>
+        </nav>
+
+        <!-- Tìm kiếm nhanh, Chọn Theme theo User & Thông tin Tài khoản / Cài đặt / Đăng xuất -->
+        <div class="flex items-center gap-2 flex-wrap">
+          <div class="relative hidden xl:block">
+            <input
+              id="globalSearchInput"
+              type="text"
+              oninput="handleGlobalSearch(this.value)"
+              placeholder="Tìm ghi chú, tài liệu, ảnh..."
+              class="w-48 pl-9 pr-3 py-1.5 text-xs rounded-full bg-forest-subtle border border-forest-light focus:outline-none focus:border-forest focus:bg-white transition"
+            />
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          </div>
+
+          <!-- Bộ chọn màu giao diện (Theme) lưu riêng theo từng User -->
+          <div class="flex items-center gap-1 bg-forest-subtle px-2 py-1 rounded-full border border-forest-light" title="Đổi màu giao diện riêng cho tài khoản của bạn">
+            <i data-lucide="palette" class="w-3.5 h-3.5 text-forest mr-0.5"></i>
+            <div id="themeSwatches" class="flex items-center gap-1"></div>
+          </div>
+
+          <!-- Thông tin User đang đăng nhập + Nút Cài đặt + Đăng xuất -->
+          <div class="flex items-center gap-2 bg-forest-light/70 pl-2.5 pr-1.5 py-1 rounded-full border border-forest/15">
+            <div class="flex items-center gap-1.5">
+              <!-- Khung Avatar hỗ trợ cả ảnh upload lẫn emoji -->
+              <div id="navUserAvatar" class="w-6 h-6 rounded-full overflow-hidden flex items-center justify-center text-sm shrink-0">🌿</div>
+              <div class="leading-tight">
+                <p id="navUserName" class="text-xs font-extrabold text-forest">duyen</p>
+                <p id="navUserRole" class="text-[9px] text-slate-500 hidden sm:block">Nghệ nhân Code</p>
+              </div>
+            </div>
+
+            <!-- Nút Cài đặt & Cá nhân hóa -->
+            <button
+              onclick="openSettingsModal()"
+              title="Cài đặt & Cá nhân hóa"
+              class="px-2.5 py-1 rounded-full bg-white hover:bg-forest-subtle text-forest text-[11px] font-bold border border-slate-200/80 transition flex items-center gap-1 shadow-sm">
+              <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Cài đặt</span>
+            </button>
+
+            <!-- Nút Đăng xuất ra màn hình đăng nhập -->
+            <button
+              onclick="handleLogout()"
+              title="Đăng xuất để đổi tài khoản"
+              class="px-2.5 py-1 rounded-full bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 text-[11px] font-bold border border-slate-200/80 transition flex items-center gap-1 shadow-sm">
+              <i data-lucide="log-out" class="w-3 h-3"></i>
+              <span class="hidden sm:inline">Đăng xuất</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ================= 2. THANH TỔNG QUAN & THAO TÁC NHANH ================= -->
+    <section class="px-4 sm:px-8 pt-5">
+      <div class="pill-bar-bg p-3 sm:p-3.5 rounded-[24px] sm:rounded-full shadow-pill border-4 border-white/90 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 transition-colors duration-300">
+        <div class="flex-1 bg-white rounded-2xl sm:rounded-full px-4 py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 shadow-inner">
+          <div class="flex items-center gap-2 pr-3 sm:border-r border-slate-200">
+            <span class="w-2.5 h-2.5 rounded-full bg-forest animate-ping"></span>
+            <span class="text-xs font-bold text-slate-700 whitespace-nowrap" id="pillStatsNotes">0 Ghi chú</span>
+          </div>
+          <div class="flex items-center gap-2 pr-3 sm:border-r border-slate-200">
+            <i data-lucide="folder-open" class="w-3.5 h-3.5 text-forest"></i>
+            <span class="text-xs font-bold text-slate-700 whitespace-nowrap" id="pillStatsDocs">0 Tài liệu</span>
+          </div>
+          <div class="flex items-center gap-2 pr-3 sm:border-r border-slate-200 hidden md:flex">
+            <i data-lucide="image" class="w-3.5 h-3.5 text-forest"></i>
+            <span class="text-xs font-bold text-slate-700 whitespace-nowrap" id="pillStatsPhotos">0 Ảnh</span>
+          </div>
+          <div class="flex items-center gap-2 flex-1 min-w-[140px]">
+            <i data-lucide="music" class="w-3.5 h-3.5 text-forest shrink-0"></i>
+            <span class="text-xs text-slate-600 truncate" id="pillCurrentSong">Đang phát: Chưa chọn bài</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 w-full lg:w-auto justify-end shrink-0">
+          <button
+            onclick="openNoteModal()"
+            class="px-4 py-2.5 rounded-full bg-white hover:bg-forest-subtle text-forest text-xs font-extrabold transition shadow-sm flex items-center gap-1.5">
+            <i data-lucide="pen-line" class="w-3.5 h-3.5"></i>
+            <span>Ghi chú</span>
+          </button>
+          <button
+            onclick="openPhotoModal()"
+            class="px-4 py-2.5 rounded-full bg-forest hover:bg-forest-dark text-white text-xs font-extrabold transition shadow flex items-center gap-1.5">
+            <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
+            <span>Tải ảnh lên</span>
+          </button>
+          <button
+            onclick="switchSection('study')"
+            class="px-4 py-2.5 rounded-full bg-ink hover:bg-slate-800 text-white text-xs font-extrabold transition shadow flex items-center gap-1.5">
+            <i data-lucide="headphones" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Phòng học</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 3. NỘI DUNG CÁC PHÂN KHU CHÍNH (ĐÃ PHÂN MẢNG MÀU RÕ RÀNG) ================= -->
+    <main class="px-4 sm:px-8 mt-8 space-y-10 sm:space-y-12">
+
+      <!-- =================================================================
+           KHỐI 1: TỔNG HỢP GHI CHÚ CHUNG (MẢNG MÀU SÁNG TRẮNG NGÀ THANH LỊCH)
+      ================================================================== -->
+      <section id="section-notes" class="bg-white/85 backdrop-blur-sm p-6 sm:p-8 rounded-[28px] border border-forest-light/90 shadow-soft space-y-6">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-forest-light pb-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-forest bg-forest-light px-3 py-1 rounded-full">01 • Shared Notes</span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-ink mt-2">Cho người hay quên</h2>
+          </div>
+          <button onclick="openNoteModal()" class="px-5 py-2.5 rounded-full bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold transition shadow-sm flex items-center gap-2 w-fit">
+            <i data-lucide="plus" class="w-4 h-4"></i> Tạo ghi chú mới
+          </button>
+        </div>
+
+        <!-- Thanh bộ lọc thông minh -->
+        <div class="bg-forest-subtle/70 p-3.5 rounded-[20px] border border-forest-light/70 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div class="relative lg:col-span-2">
+            <input
+              id="noteSearch"
+              type="text"
+              oninput="renderNotes()"
+              placeholder="Tìm tiêu đề hoặc nội dung ghi chú..."
+              class="w-full pl-9 pr-4 py-2 text-xs sm:text-sm rounded-full bg-white border border-forest-light focus:outline-none focus:border-forest"
+            />
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          </div>
+
+          <select id="noteFilterAuthor" onchange="renderNotes()" class="px-3.5 py-2 text-xs sm:text-sm rounded-full bg-white border border-forest-light text-slate-700 font-medium focus:outline-none focus:border-forest">
+            <option value="all">👤 Mọi người viết</option>
+            <option value="me">🌿 Do duyen viết</option>
+            <option value="friend">🌻 Do thang viết</option>
+          </select>
+
+          <select id="noteFilterVisibility" onchange="renderNotes()" class="px-3.5 py-2 text-xs sm:text-sm rounded-full bg-white border border-forest-light text-slate-700 font-medium focus:outline-none focus:border-forest">
+            <option value="all">👁️ Mọi đối tượng xem</option>
+            <option value="both">🤝 Cả hai cùng xem</option>
+            <option value="partner">💌 Gửi cho đối phương</option>
+            <option value="only_me">🔒 Chỉ mình tôi</option>
+          </select>
+
+          <input
+            id="noteFilterDate"
+            type="date"
+            onchange="renderNotes()"
+            class="px-3.5 py-2 text-xs sm:text-sm rounded-full bg-white border border-forest-light text-slate-700 font-medium focus:outline-none focus:border-forest"
+            title="Lọc theo ngày tạo"
+          />
+        </div>
+
+        <div id="notesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </section>
+
+      <!-- =================================================================
+           KHỐI 2: TO-DO LIST RIÊNG TỪNG USER (MẢNG MÀU DỊU NHẸ THEO THEME)
+      ================================================================== -->
+      <section id="section-todos" class="bg-forest-subtle/80 backdrop-blur-sm p-6 sm:p-8 rounded-[28px] border border-forest/20 shadow-soft space-y-6">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-forest/20 pb-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-forest bg-white px-3 py-1 rounded-full shadow-sm">02 • Personal To-do</span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-ink mt-2 flex items-center gap-2">
+              <span>Việc cần làm của</span>
+              <span id="todoOwnerName" class="text-forest">duyen</span>
+            </h2>
+            <p class="text-xs text-slate-500 mt-1">Danh sách riêng biệt cho tài khoản của bạn — không lẫn lộn với người còn lại.</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="text-right">
+              <p class="text-xs font-extrabold text-forest" id="todoProgressText">0/0 hoàn thành</p>
+              <div class="w-36 h-2 rounded-full bg-white overflow-hidden mt-1 border border-forest/15">
+                <div id="todoProgressBar" class="h-full bg-forest rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Form thêm công việc mới -->
+        <form onsubmit="handleAddTodo(event)" class="flex flex-wrap sm:flex-nowrap items-center gap-2.5 bg-white p-3 rounded-[20px] border border-forest-light shadow-sm">
+          <input
+            id="todoInputText"
+            type="text"
+            required
+            placeholder="Thêm công việc mới cần làm hôm nay..."
+            class="flex-1 px-4 py-2.5 text-xs sm:text-sm rounded-full bg-forest-subtle border border-forest-light focus:outline-none focus:border-forest"
+          />
+          <select id="todoInputPriority" class="px-3.5 py-2.5 text-xs font-bold rounded-full bg-forest-subtle border border-forest-light text-slate-700 focus:outline-none focus:border-forest">
+            <option value="medium">🟡 Ưu tiên vừa</option>
+            <option value="high">🔴 Ưu tiên cao</option>
+            <option value="low">🟢 Ưu tiên thấp</option>
+          </select>
+          <button type="submit" class="px-5 py-2.5 rounded-full bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold transition shadow-sm flex items-center gap-1.5 shrink-0">
+            <i data-lucide="plus" class="w-4 h-4"></i> Thêm việc
+          </button>
+        </form>
+
+        <!-- Bộ lọc & sắp xếp To-do -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5">
+            <button onclick="setTodoFilter('all')" id="todoFilter-all" class="todo-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-forest text-white transition shadow-sm">Tất cả</button>
+            <button onclick="setTodoFilter('active')" id="todoFilter-active" class="todo-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 hover:text-forest transition">Chưa xong</button>
+            <button onclick="setTodoFilter('completed')" id="todoFilter-completed" class="todo-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 hover:text-forest transition">Đã xong</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="todoSortOrder" onchange="renderTodos()" class="px-3.5 py-1.5 text-xs font-semibold rounded-full bg-white border border-forest-light text-slate-700">
+              <option value="pending_first">Chưa xong trước</option>
+              <option value="priority">Ưu tiên cao trước</option>
+              <option value="newest">Mới nhất</option>
+            </select>
+            <button onclick="clearCompletedTodos()" class="px-3 py-1.5 rounded-full text-xs font-bold text-rose-600 hover:bg-rose-50 transition">
+              Dọn việc đã xong
+            </button>
+          </div>
+        </div>
+
+        <div id="todoListContainer" class="space-y-2.5"></div>
+      </section>
+
+      <!-- =================================================================
+           KHỐI 3: LƯU TRỮ TÀI LIỆU CHUNG (MẢNG MÀU TRẮNG NGÀ GỌN GÀNG)
+      ================================================================== -->
+      <section id="section-docs" class="bg-white/85 backdrop-blur-sm p-6 sm:p-8 rounded-[28px] border border-forest-light/90 shadow-soft space-y-6">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-forest-light pb-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-forest bg-forest-light px-3 py-1 rounded-full">03 • Shared Documents</span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-ink mt-2">Tài liệu chung</h2>
+            <p class="text-xs text-slate-500 mt-1">Kho lưu trữ link bài giảng, slide, code mẫu và ghi chú tham khảo đồng bộ cho cả hai.</p>
+          </div>
+          <button onclick="openDocModal()" class="px-5 py-2.5 rounded-full bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold transition shadow-sm flex items-center gap-2 w-fit">
+            <i data-lucide="file-plus-2" class="w-4 h-4"></i> Thêm tài liệu
+          </button>
+        </div>
+
+        <!-- Tìm kiếm & lọc Tài liệu chung -->
+        <div class="bg-forest-subtle/70 p-3.5 rounded-[20px] border border-forest-light/70 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div class="relative flex-1">
+            <input
+              id="docSearchInput"
+              type="text"
+              oninput="renderDocs()"
+              placeholder="Tìm tên tài liệu, mô tả hoặc thẻ tag..."
+              class="w-full pl-9 pr-4 py-2 text-xs sm:text-sm rounded-full bg-white border border-forest-light focus:outline-none focus:border-forest"
+            />
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          </div>
+          <div id="docCategoryTabs" class="flex items-center gap-1.5 overflow-x-auto pb-0.5"></div>
+        </div>
+
+        <div id="docsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </section>
+
+      <!-- =================================================================
+           KHỐI 4: LƯU TRỮ ẢNH KỶ NIỆM (MẢNG MÀU LAM KHÓI PASTEL DỊU MẮT)
+      ================================================================== -->
+      <section id="section-gallery" class="bg-slateBlue-light/40 backdrop-blur-sm p-6 sm:p-8 rounded-[28px] border border-slateBlue/25 shadow-soft space-y-6">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slateBlue/20 pb-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-slateBlue-dark bg-white px-3 py-1 rounded-full shadow-sm">04 • Memory Gallery</span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-ink mt-2">Ngày này năm ấy</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="bg-white p-1 rounded-full border border-slate-200 flex items-center text-xs font-bold shadow-sm">
+              <button id="btnViewGrid" onclick="setGalleryView('grid')" class="px-3 py-1.5 rounded-full bg-forest text-white transition">Lưới thẻ</button>
+              <button id="btnViewTimeline" onclick="setGalleryView('timeline')" class="px-3 py-1.5 rounded-full text-slate-600 hover:text-forest transition">Dòng thời gian</button>
+            </div>
+            <button onclick="openPhotoModal()" class="px-5 py-2.5 rounded-full bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold transition shadow-sm flex items-center gap-2">
+              <i data-lucide="camera" class="w-4 h-4"></i> Thêm ảnh kỷ niệm
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between flex-wrap gap-3">
+          <div id="galleryCategoryTabs" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
+          <select id="gallerySortOrder" onchange="renderGallery()" class="px-3.5 py-1.5 text-xs font-semibold rounded-full bg-white border border-slate-200 text-slate-700 shadow-sm">
+            <option value="newest">Mới nhất</option>
+            <option value="oldest">Cũ nhất</option>
+          </select>
+        </div>
+
+        <div id="galleryContainer"></div>
+      </section>
+
+      <!-- =================================================================
+           KHỐI 5: PHÒNG NGHE NHẠC CHUNG YOUTUBE (MẢNG MÀU THƯ GIÃN RIÊNG BIỆT)
+      ================================================================== -->
+      <section id="section-music" class="bg-forest-subtle/50 backdrop-blur-sm p-6 sm:p-8 rounded-[28px] border border-forest/20 shadow-soft space-y-6">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-forest/20 pb-4">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-forest bg-white px-3 py-1 rounded-full shadow-sm">05 • Shared Music Lounge</span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-ink mt-2">Nhạc cổ đánh đổ dân chơi</h2>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Cột trái: Trình phát YouTube + Khung Bình Luận Trực Tiếp -->
+          <div class="lg:col-span-7 space-y-5">
+            <div class="bg-white p-4 sm:p-5 rounded-[24px] shadow-soft border border-forest-light space-y-4">
+              <div class="relative w-full aspect-video rounded-[18px] overflow-hidden bg-slate-900 shadow-inner">
+                <iframe
+                  id="mainYoutubeIframe"
+                  class="w-full h-full"
+                  src="https://www.youtube.com/embed/jfKfPfyJRdk?rel=0"
+                  title="YouTube Music Player"
+                  frameborder="0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowfullscreen>
+                </iframe>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-forest bg-forest-subtle px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5" id="nowPlayingAddedBy">
+                    <span>Người thêm:</span> <span id="nowPlayingAddedByUser">duyen</span>
+                  </span>
+                  <h3 class="text-lg font-extrabold text-ink mt-1" id="nowPlayingTitle">lofi hip hop radio - beats to relax/study to</h3>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button onclick="playPrevSong()" class="p-2.5 rounded-full bg-forest-subtle hover:bg-forest-light text-forest transition" title="Bài trước">
+                    <i data-lucide="skip-back" class="w-4 h-4"></i>
+                  </button>
+                  <button onclick="toggleLikeCurrentSong()" id="nowPlayingLikeBtn" class="px-4 py-2 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold flex items-center gap-1.5 transition border border-rose-200">
+                    <i data-lucide="heart" class="w-4 h-4"></i> <span id="nowPlayingLikeText">Thả tim</span>
+                  </button>
+                  <button onclick="playNextSong()" class="p-2.5 rounded-full bg-forest-subtle hover:bg-forest-light text-forest transition" title="Bài tiếp theo">
+                    <i data-lucide="skip-forward" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Khung bình luận theo bài hát đang phát -->
+            <div class="bg-white p-5 rounded-[24px] shadow-soft border border-forest-light space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-full bg-forest-light text-forest flex items-center justify-center">
+                    <i data-lucide="message-circle-heart" class="w-4 h-4"></i>
+                  </div>
+                  <div>
+                    <h4 class="text-sm font-extrabold text-ink flex items-center gap-2">
+                      <span>Bình luận theo bài hát đang phát</span>
+                      <span id="mainCommentCountBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-forest-subtle text-forest">0 bình luận</span>
+                    </h4>
+                    <p class="text-[11px] text-slate-500 truncate max-w-md" id="mainCommentSongSubtitle">Đang gắn với bài: ...</p>
+                  </div>
+                </div>
+                <span id="mainNewCommentPing" class="hidden text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 animate-pulse">
+                  ✨ Vừa có bình luận mới
+                </span>
+              </div>
+
+              <div id="mainSongCommentsList" class="space-y-3 max-h-64 overflow-y-auto pr-1.5 py-1 scroll-smooth"></div>
+
+              <form onsubmit="handleAddSongComment(event, 'main')" class="bg-forest-subtle p-2.5 rounded-[18px] border border-forest-light space-y-2">
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                  <div class="flex items-center gap-1 bg-white px-2.5 py-1.5 rounded-full border border-forest-light shrink-0">
+                    <button type="button" onclick="fillSuggestedTimestamp('mainCommentTimeInput')" title="Gợi ý nhanh mốc thời gian" class="text-forest hover:text-forest-dark text-xs font-bold flex items-center gap-1">
+                      ⏱️
+                    </button>
+                    <input id="mainCommentTimeInput" type="text" maxlength="6" placeholder="01:24" class="w-12 text-xs font-mono font-bold text-forest bg-transparent focus:outline-none text-center" />
+                  </div>
+                  <input id="mainCommentTextInput" type="text" required placeholder="Viết cảm nhận về giai điệu này... (VD: Đoạn guitar ở 01:24 hay quá!)" class="flex-1 px-3.5 py-2 text-xs rounded-full bg-white border border-forest-light focus:outline-none focus:border-forest" />
+                  <button type="submit" class="px-4 py-2 rounded-full bg-forest hover:bg-forest-dark text-white text-xs font-bold transition shadow-sm flex items-center gap-1.5 shrink-0">
+                    <i data-lucide="send" class="w-3.5 h-3.5"></i> <span>Gửi</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- Cột phải: Thêm bài mới + Danh sách phát -->
+          <div class="lg:col-span-5 bg-white p-5 rounded-[24px] shadow-soft border border-forest-light space-y-4">
+            <form onsubmit="handleAddSong(event)" class="space-y-2.5 bg-forest-subtle p-3.5 rounded-[18px] border border-forest-light">
+              <div class="text-xs font-bold text-forest flex items-center gap-1.5">
+                <i data-lucide="youtube" class="w-4 h-4"></i> Thêm bài hát vào Danh sách phát
+              </div>
+              <input id="songTitleInput" type="text" required placeholder="Tên bài hát / lời nhắn ngắn..." class="w-full px-3.5 py-2 text-xs rounded-full bg-white border border-forest-light focus:outline-none focus:border-forest" />
+              <div class="flex gap-2">
+                <input id="songUrlInput" type="text" required placeholder="Dán link YouTube hoặc Video ID (VD: jfKfPfyJRdk)" class="flex-1 px-3.5 py-2 text-xs rounded-full bg-white border border-forest-light focus:outline-none focus:border-forest" />
+                <button type="submit" class="px-4 py-2 rounded-full bg-forest hover:bg-forest-dark text-white text-xs font-bold transition shrink-0">+ Thêm</button>
+              </div>
+            </form>
+
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button id="tabQueueAll" onclick="setMusicTab('all')" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-forest text-white transition">
+                  Hàng đợi (<span id="countAllSongs">0</span>)
+                </button>
+                <button id="tabQueueMutual" onclick="setMusicTab('mutual')" class="px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-600 hover:text-rose-600 transition flex items-center gap-1">
+                  ❤️ Hai đứa cùng thích (<span id="countMutualSongs">0</span>)
+                </button>
+              </div>
+            </div>
+
+            <div id="musicQueueList" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           KHỐI 6: PHÒNG HỌC ẢO CO-STUDY SANCTUARY (MẢNG MÀU GRADIENT TẬP TRUNG)
+      ================================================================== -->
+      <section id="section-study" class="study-gradient-bg p-6 sm:p-8 rounded-[28px] border border-forest/25 shadow-soft space-y-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-forest/15 pb-4">
+          <div>
+            <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-forest bg-white px-3 py-1 rounded-full shadow-sm">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+              06 • Co-Study Sanctuary
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-ink mt-2">Cục phòng chống thai lị</h2>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <!-- Điều khiển âm báo nhỏ khi có người vào/rời phòng học -->
+            <div class="bg-white/95 px-3.5 py-2 rounded-full border border-forest/15 flex items-center gap-2 shadow-sm" title="Âm báo nhẹ khi có người vào hoặc rời phòng học">
+              <button type="button" onclick="toggleJoinSound()" id="btnToggleJoinSound" class="text-forest hover:text-forest-dark flex items-center gap-1 text-xs font-bold">
+                <i data-lucide="volume-2" class="w-4 h-4"></i>
+                <span id="joinSoundLabel">Âm báo: Bật</span>
+              </button>
+              <input id="joinSoundVolume" type="range" min="0.05" max="0.6" step="0.05" value="0.25" oninput="updateJoinSoundVolume(this.value)" class="w-16 accent-forest cursor-pointer" title="Âm lượng âm báo" />
+            </div>
+
+            <button
+              id="btnToggleStudyRoom"
+              onclick="toggleJoinStudyRoom()"
+              class="px-6 py-3 rounded-full bg-forest hover:bg-forest-dark text-white text-sm font-extrabold transition shadow-md flex items-center gap-2 w-fit">
+              <i data-lucide="door-open" class="w-4 h-4"></i>
+              <span>Vào phòng học ngay</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          <!-- Cột 1: Trạng thái hiện diện -->
+          <div class="lg:col-span-4 bg-white/95 backdrop-blur p-5 rounded-[24px] border border-white shadow-sm flex flex-col justify-between space-y-4">
+            <div>
+              <h3 class="text-sm font-extrabold text-ink flex items-center justify-between">
+                <span>Bàn học đôi hiện tại</span>
+                <span id="studyPresenceSummary" class="text-xs font-bold text-forest bg-forest-light px-2.5 py-0.5 rounded-full">0/2 đang trong phòng</span>
+              </h3>
+              <div class="space-y-3 mt-4" id="studyUsersCards"></div>
+            </div>
+
+            <form onsubmit="updateMyStudyStatus(event)" class="pt-3 border-t border-slate-100">
+              <label class="block text-[11px] font-bold text-slate-500 mb-1.5">Cập nhật mục tiêu học tập của bạn:</label>
+              <div class="flex gap-2">
+                <input id="myStudyStatusInput" type="text" placeholder="VD: Đang giải đề IELTS Reading..." class="flex-1 px-3.5 py-2 text-xs rounded-full bg-forest-subtle border border-forest-light focus:outline-none focus:border-forest" />
+                <button type="submit" class="px-3.5 py-2 rounded-full bg-forest text-white text-xs font-bold hover:bg-forest-dark transition">Lưu</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Cột 2: Đồng hồ học tập & Pomodoro đồng bộ Real-time -->
+          <div class="lg:col-span-4 bg-white/95 backdrop-blur p-5 rounded-[24px] border border-white shadow-sm flex flex-col items-center justify-between text-center">
+            <div class="w-full flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-500">Chế độ đồng hồ</span>
+              <div class="bg-forest-subtle p-1 rounded-full border border-forest-light flex text-xs font-bold">
+                <button id="modeStopwatchBtn" onclick="setTimerMode('stopwatch')" class="px-3 py-1 rounded-full bg-forest text-white transition">Đếm tiến</button>
+                <button id="modePomodoroBtn" onclick="setTimerMode('pomodoro')" class="px-3 py-1 rounded-full text-slate-600 hover:text-forest transition">Pomodoro 25/5</button>
+              </div>
+            </div>
+
+            <div class="my-6">
+              <div id="pomodoroPhaseBadge" class="hidden mb-2 inline-block px-3 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">
+                🍅 Phiên tập trung (25 phút)
+              </div>
+              <div id="studyTimerDisplay" class="text-5xl sm:text-6xl font-extrabold tracking-tight text-forest font-mono">
+                00:00:00
+              </div>
+              <p id="studySessionNote" class="text-xs text-slate-500 mt-2">
+                Bấm "Vào phòng học" để tự động tính giờ học trong phiên.
+              </p>
+            </div>
+
+            <div class="w-full space-y-3">
+              <div class="flex items-center justify-center gap-2.5">
+                <button onclick="toggleTimerPause()" id="btnTimerPause" class="px-4 py-2 rounded-full bg-forest-light hover:bg-forest text-forest hover:text-white text-xs font-bold transition flex items-center gap-1.5">
+                  <i data-lucide="play" class="w-3.5 h-3.5"></i> <span id="timerPauseLabel">Bắt đầu</span>
+                </button>
+                <button onclick="resetStudyTimer()" class="px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition">
+                  Đặt lại phiên
+                </button>
+              </div>
+              <div class="bg-forest-subtle rounded-2xl p-2.5 text-xs text-slate-600 flex items-center justify-between px-4">
+                <span>Tổng thời gian đã ngồi học:</span>
+                <strong id="totalAccumulatedStudyTime" class="text-forest">0 phút</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cột 3: Mini-Player Nhạc Chung + Bình luận đồng bộ -->
+          <div class="lg:col-span-4 bg-white/95 backdrop-blur p-5 rounded-[24px] border border-white shadow-sm flex flex-col justify-between space-y-3">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-extrabold text-ink flex items-center gap-1.5">
+                  <i data-lucide="disc-3" class="w-4 h-4 text-forest animate-spin"></i>
+                  Mini-Player &amp; Chat Nhạc
+                </h3>
+                <button onclick="syncMiniPlayerWithMain()" class="text-[11px] font-bold text-forest hover:underline">Đồng bộ phát</button>
+              </div>
+
+              <div class="relative w-full aspect-video rounded-[16px] overflow-hidden bg-slate-900">
+                <iframe
+                  id="studyMiniYoutubeIframe"
+                  class="w-full h-full"
+                  src="https://www.youtube.com/embed/jfKfPfyJRdk?rel=0"
+                  title="Study Room Mini Player"
+                  frameborder="0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowfullscreen>
+                </iframe>
+              </div>
+
+              <div class="flex items-center justify-between gap-2">
+                <div class="truncate">
+                  <p class="text-xs font-bold text-ink truncate" id="miniPlayerSongTitle">lofi hip hop radio - beats to relax/study to</p>
+                  <p class="text-[10px] text-slate-500" id="miniPlayerSongMeta">Đang phát cùng danh sách nhạc chung</p>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button onclick="toggleLikeCurrentSong()" class="px-2 py-1 rounded-full bg-rose-50 text-rose-600 text-[11px] font-bold hover:bg-rose-100" title="Thả tim">♥</button>
+                  <button onclick="playPrevSong(true)" class="p-1.5 rounded-full bg-forest-subtle hover:bg-forest-light text-forest"><i data-lucide="chevron-left" class="w-3.5 h-3.5"></i></button>
+                  <button onclick="playNextSong(true)" class="p-1.5 rounded-full bg-forest-subtle hover:bg-forest-light text-forest"><i data-lucide="chevron-right" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+
+              <select id="studyQuickSongSelect" onchange="playSongByIndex(parseInt(this.value), true)" class="w-full px-3 py-1.5 text-xs rounded-full bg-forest-subtle border border-forest-light text-slate-700 font-medium focus:outline-none"></select>
+            </div>
+
+            <div class="pt-2.5 border-t border-slate-100 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-extrabold text-forest flex items-center gap-1">
+                  💬 Bình luận bài này (<span id="miniCommentCountBadge">0</span>)
+                </span>
+                <span id="miniNewCommentPing" class="hidden text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">✨ Mới</span>
+              </div>
+              <div id="miniSongCommentsList" class="space-y-2 max-h-36 overflow-y-auto pr-1 scroll-smooth"></div>
+              <form onsubmit="handleAddSongComment(event, 'mini')" class="flex items-center gap-1.5">
+                <input id="miniCommentTimeInput" type="text" maxlength="6" placeholder="01:24" class="w-12 px-2 py-1.5 text-[11px] font-mono font-bold text-forest text-center rounded-full bg-forest-subtle border border-forest-light focus:outline-none" />
+                <input id="miniCommentTextInput" type="text" required placeholder="Nhắn nhanh về bài hát..." class="flex-1 px-3 py-1.5 text-[11px] rounded-full bg-forest-subtle border border-forest-light focus:outline-none focus:bg-white" />
+                <button type="submit" class="px-3 py-1.5 rounded-full bg-forest text-white text-[11px] font-bold hover:bg-forest-dark transition shrink-0">Gửi</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= MODAL 1: TẠO / SỬA GHI CHÚ ================= -->
+  <div id="noteModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-[24px] max-w-lg w-full p-6 shadow-2xl border border-forest-light fade-in space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 id="noteModalTitle" class="text-lg font-extrabold text-ink">Viết Ghi Chú Mới</h3>
+        <button onclick="closeNoteModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="noteForm" onsubmit="handleSaveNote(event)" class="space-y-4">
+        <input type="hidden" id="noteIdInput" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Người viết</label>
+            <select id="noteAuthorInput" class="w-full px-3.5 py-2 text-xs sm:text-sm rounded-full bg-forest-subtle border border-forest-light font-semibold">
+              <option value="me">duyen</option>
+              <option value="friend">thang</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Đối tượng xem / Gửi tới</label>
+            <select id="noteVisibilityInput" class="w-full px-3.5 py-2 text-xs sm:text-sm rounded-full bg-forest-subtle border border-forest-light font-semibold">
+              <option value="both">🤝 Cả hai cùng xem</option>
+              <option value="partner">💌 Gửi cho đối phương</option>
+              <option value="only_me">🔒 Chỉ mình tôi</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Tiêu đề ghi chú</label>
+          <input id="noteTitleInput" type="text" required placeholder="VD: Danh sách quán cafe cuối tuần này..." class="w-full px-4 py-2.5 text-sm rounded-2xl bg-forest-subtle border border-forest-light focus:outline-none focus:border-forest" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Nội dung</label>
+          <textarea id="noteContentInput" rows="4" required placeholder="Viết điều bạn muốn lưu giữ..." class="w-full px-4 py-2.5 text-sm rounded-2xl bg-forest-subtle border border-forest-light focus:outline-none focus:border-forest"></textarea>
+        </div>
+        <div class="flex items-center justify-between pt-2">
+          <span class="text-[11px] text-slate-400">Đồng bộ tự động ngay khi lưu</span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeNoteModal()" class="px-4 py-2 rounded-full text-xs font-bold text-slate-600 hover:bg-slate-100">Hủy</button>
+            <button type="submit" class="px-6 py-2.5 rounded-full bg-forest hover:bg-forest-dark text-white text-xs font-bold transition shadow">Lưu ghi chú</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 2: TẠO / SỬA TÀI LIỆU CHUNG ================= -->
+  <div id="docModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-[24px] max-w-lg w-full p-6 shadow-2xl border border-forest-light fade-in space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 id="docModalTitle" class="text-lg font-extrabold text-ink">Thêm Tài Liệu Chung</h3>
+        <button onclick="closeDocModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="docForm" onsubmit="handleSaveDoc(event)" class="space-y-4">
+        <input type="hidden" id="docIdInput" />
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Tiêu đề tài liệu</label>
+          <input id="docTitleInput" type="text" required placeholder="VD: Slide Cấu trúc dữ liệu & Giải thuật" class="w-full px-4 py-2.5 text-sm rounded-2xl bg-forest-subtle border border-forest-light focus:outline-none focus:border-forest" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Phân loại</label>
+            <select id="docCategoryInput" class="w-full px-3.5 py-2 text-xs sm:text-sm rounded-full bg-forest-subtle border border-forest-light font-semibold">
+              <option value="Bài giảng">📘 Bài giảng</option>
+              <option value="Code & Repo">💻 Code & Repo</option>
+              <option value="Đề thi & Ôn tập">📝 Đề thi & Ôn tập</option>
+              <option value="Tham khảo">🔗 Tham khảo</option>
+              <option value="Khác">📁 Khác</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Thẻ tag (cách nhau dấu phẩy)</label>
+            <input id="docTagsInput" type="text" placeholder="VD: C++, HTML, Thi cuối kỳ" class="w-full px-3.5 py-2 text-xs sm:text-sm rounded-full bg-forest-subtle border border-forest-light focus:outline-none focus:border-forest" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Đường link tài liệu (Google Drive, GitHub, PDF... - tùy chọn)</label>
+          <input id="docLinkInput" type="url" placeholder="https://drive.google.com/..." class="w-full px-4 py-2 text-xs sm:text-sm rounded-full bg-forest-subtle border border-forest-light focus:outline-none focus:border-forest" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Mô tả ngắn</label>
+          <input id="docDescInput" type="text" placeholder="Tóm tắt nhanh nội dung tài liệu..." class="w-full px-4 py-2 text-xs sm:text-sm rounded-full bg-forest-subtle border border-forest-light focus:outline-none focus:border-forest" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Nội dung ghi chú tài liệu (tùy chọn)</label>
+          <textarea id="docContentInput" rows="4" placeholder="Dán tóm tắt, công thức hoặc đoạn code cần lưu..." class="w-full px-4 py-2.5 text-sm rounded-2xl bg-forest-subtle border border-forest-light focus:outline-none focus:border-forest"></textarea>
+        </div>
+        <div class="flex items-center justify-between pt-2">
+          <label class="inline-flex items-center gap-2 text-xs font-bold text-forest cursor-pointer">
+            <input id="docPinnedInput" type="checkbox" class="accent-forest w-4 h-4 rounded" />
+            <span>📌 Ghim lên đầu danh sách</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeDocModal()" class="px-4 py-2 rounded-full text-xs font-bold text-slate-600 hover:bg-slate-100">Hủy</button>
+            <button type="submit" class="px-6 py-2.5 rounded-full bg-forest hover:bg-forest-dark text-white text-xs font-bold transition shadow">Lưu tài liệu</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 3: XEM NHANH TÀI LIỆU CHUNG ================= -->
+  <div id="docPreviewModal" onclick="closeDocPreviewModal()" class="fixed inset-0 z-50 hidden bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-[24px] max-w-2xl w-full p-6 shadow-2xl border border-forest-light fade-in space-y-4 max-h-[88vh] overflow-y-auto" onclick="event.stopPropagation()">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+        <div>
+          <span id="docPreviewCategory" class="text-[11px] font-bold px-3 py-1 rounded-full bg-forest-light text-forest"></span>
+          <h3 id="docPreviewTitle" class="text-xl font-extrabold text-ink mt-2"></h3>
+          <p id="docPreviewMeta" class="text-xs text-slate-400 mt-0.5 flex items-center gap-1.5"></p>
+        </div>
+        <button onclick="closeDocPreviewModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p id="docPreviewDesc" class="text-sm text-slate-600 font-medium"></p>
+      <div id="docPreviewTags" class="flex flex-wrap gap-1.5"></div>
+      <div id="docPreviewContentBox" class="bg-forest-subtle rounded-2xl p-4 border border-forest-light text-xs sm:text-sm text-ink whitespace-pre-line leading-relaxed"></div>
+      <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+        <a id="docPreviewLinkBtn" href="#" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 rounded-full bg-forest hover:bg-forest-dark text-white text-xs font-bold transition inline-flex items-center gap-1.5">
+          <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Mở đường dẫn tài liệu
+        </a>
+        <button onclick="closeDocPreviewModal()" class="px-4 py-2 rounded-full text-xs font-bold text-slate-600 hover:bg-slate-100">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 4: TẢI ẢNH KỶ NIỆM LÊN ================= -->
+  <div id="photoModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-[24px] max-w-xl w-full p-6 shadow-2xl border border-forest-light fade-in space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-lg font-extrabold text-ink">Tải Lên Ảnh Kỷ Niệm</h3>
+        <button onclick="closePhotoModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="photoForm" onsubmit="handleSavePhotos(event)" class="space-y-4">
+        <div id="dropZone" onclick="document.getElementById('photoFileInput').click()" class="border-2 border-dashed border-forest/40 hover:border-forest bg-forest-subtle/60 rounded-[20px] p-6 text-center cursor-pointer transition">
+          <input id="photoFileInput" type="file" accept="image/*" multiple class="hidden" onchange="handleFileSelect(event)" />
+          <i data-lucide="image-plus" class="w-8 h-8 text-forest mx-auto mb-2"></i>
+          <p class="text-xs sm:text-sm font-bold text-ink">Kéo thả ảnh vào đây hoặc bấm để chọn từ máy</p>
+          <p class="text-[11px] text-slate-500 mt-1">Hỗ trợ chọn nhiều ảnh cùng lúc • Xem trước ngay bên dưới</p>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Hoặc dán đường dẫn ảnh (URL):</label>
+          <input id="photoUrlInput" type="url" oninput="handleUrlPreview(this.value)" placeholder="https://images.unsplash.com/..." class="w-full px-4 py-2 text-xs rounded-full bg-forest-subtle border border-forest-light focus:outline-none focus:border-forest" />
+        </div>
+        <div id="photoPreviewContainer" class="hidden space-y-2">
+          <span class="text-xs font-bold text-forest">Xem trước ảnh sẽ lưu:</span>
+          <div id="photoPreviewGrid" class="grid grid-cols-3 gap-2.5"></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Tiêu đề kỷ niệm</label>
+            <input id="photoTitleInput" type="text" required placeholder="VD: Chiều Đà Lạt săn mây" class="w-full px-4 py-2 text-xs sm:text-sm rounded-full bg-forest-subtle border border-forest-light focus:outline-none focus:border-forest" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Danh mục / Album</label>
+            <select id="photoCategoryInput" class="w-full px-4 py-2 text-xs sm:text-sm rounded-full bg-forest-subtle border border-forest-light font-semibold">
+              <option value="Đi chơi">🏕️ Đi chơi</option>
+              <option value="Ăn uống">🍜 Ăn uống</option>
+              <option value="Học tập">📚 Học tập</option>
+              <option value="Đời thường">🌿 Đời thường</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Ngày chụp</label>
+            <input id="photoDateInput" type="date" required class="w-full px-4 py-2 text-xs sm:text-sm rounded-full bg-forest-subtle border border-forest-light" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Người đăng</label>
+            <select id="photoAuthorInput" class="w-full px-4 py-2 text-xs sm:text-sm rounded-full bg-forest-subtle border border-forest-light font-semibold">
+              <option value="me">duyen</option>
+              <option value="friend">thang</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Mô tả ngắn</label>
+          <textarea id="photoDescInput" rows="2" placeholder="Kể lại câu chuyện nhỏ đằng sau bức ảnh này..." class="w-full px-4 py-2 text-xs sm:text-sm rounded-2xl bg-forest-subtle border border-forest-light focus:outline-none focus:border-forest"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closePhotoModal()" class="px-4 py-2 rounded-full text-xs font-bold text-slate-600 hover:bg-slate-100">Hủy</button>
+          <button type="submit" class="px-6 py-2.5 rounded-full bg-forest hover:bg-forest-dark text-white text-xs font-bold transition shadow">Lưu vào Album</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 5: LIGHTBOX XEM ẢNH PHÓNG TO ================= -->
+  <div id="lightboxModal" onclick="closeLightbox()" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="relative max-w-4xl w-full bg-white rounded-[24px] overflow-hidden shadow-2xl fade-in" onclick="event.stopPropagation()">
+      <button onclick="closeLightbox()" class="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-black/60 hover:bg-black text-white flex items-center justify-center">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+      <div class="grid grid-cols-1 md:grid-cols-12">
+        <div class="md:col-span-8 bg-black flex items-center justify-center max-h-[75vh]">
+          <img id="lightboxImg" src="" alt="" class="max-h-[75vh] w-auto object-contain" />
+        </div>
+        <div class="md:col-span-4 p-6 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <span id="lightboxCategory" class="inline-block text-xs font-bold text-forest bg-forest-light px-3 py-1 rounded-full"></span>
+            <h3 id="lightboxTitle" class="text-xl font-extrabold text-ink"></h3>
+            <p id="lightboxDate" class="text-xs text-slate-400 font-semibold"></p>
+            <p id="lightboxDesc" class="text-sm text-slate-600 leading-relaxed pt-2 border-t border-slate-100"></p>
+          </div>
+          <div class="flex items-center justify-between pt-4 border-t border-slate-100">
+            <span id="lightboxAuthor" class="text-xs font-bold text-slate-500 flex items-center gap-1.5"></span>
+            <button id="lightboxDeleteBtn" class="text-xs font-bold text-rose-600 hover:underline flex items-center gap-1">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Xóa ảnh
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL 6: CÀI ĐẶT & CÁ NHÂN HÓA (HỖ TRỢ UPLOAD FILE AVATAR) ================= -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-[28px] max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-forest-light fade-in space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-full bg-forest-light text-forest flex items-center justify-center">
+            <i data-lucide="sliders" class="w-4 h-4"></i>
+          </div>
+          <h3 class="text-lg font-extrabold text-ink">Cài Đặt &amp; Cá Nhân Hóa</h3>
+        </div>
+        <button onclick="closeSettingsModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="settingsForm" onsubmit="handleSaveSettings(event)" class="space-y-4">
+        <!-- 1. Avatar & Biệt danh (Hỗ trợ upload ảnh từ máy) -->
+        <div class="bg-forest-subtle/70 p-4 rounded-2xl border border-forest-light space-y-3">
+          <label class="block text-xs font-bold text-slate-700">Ảnh đại diện &amp; Biệt danh</label>
+          <div class="flex items-center gap-3">
+            <!-- Khung xem trước avatar động -->
+            <div id="settingsAvatarPreview" class="w-16 h-16 rounded-2xl bg-white border-2 border-forest/30 shadow-sm flex items-center justify-center overflow-hidden shrink-0">
+              🌿
+            </div>
+            <div class="flex-1 space-y-2">
+              <input
+                id="settingsDisplayNameInput"
+                type="text"
+                required
+                placeholder="Nhập tên hiển thị / nickname..."
+                class="w-full px-3.5 py-2 text-xs sm:text-sm font-bold rounded-xl bg-white border border-forest-light focus:outline-none focus:border-forest"
+              />
+              <input
+                id="settingsRoleInput"
+                type="text"
+                placeholder="Vai trò / Trích dẫn ngắn..."
+                class="w-full px-3 py-1.5 text-xs rounded-xl bg-white border border-forest-light focus:outline-none focus:border-forest text-slate-600"
+              />
+            </div>
+          </div>
+
+          <!-- NÚT UPLOAD ẢNH TỪ MÁY TÍNH -->
+          <div class="pt-2 border-t border-forest-light/60 flex flex-wrap items-center gap-2">
+            <!-- Input file ẩn -->
+            <input
+              id="settingsAvatarFileInput"
+              type="file"
+              accept="image/*"
+              class="hidden"
+              onchange="handleAvatarFileSelect(event)"
+            />
+            <button
+              type="button"
+              onclick="document.getElementById('settingsAvatarFileInput').click()"
+              class="px-3 py-1.5 rounded-xl bg-white hover:bg-forest text-forest hover:text-white border border-forest/30 text-xs font-bold transition shadow-sm flex items-center gap-1.5">
+              <i data-lucide="image-up" class="w-3.5 h-3.5"></i>
+              <span>Tải ảnh từ máy tính...</span>
+            </button>
+            <button
+              type="button"
+              onclick="resetToDefaultAvatar()"
+              class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition">
+              Khôi phục mặc định
+            </button>
+            <span class="text-[10px] text-slate-400 block w-full">Ảnh tự động crop vuông &amp; nén chuẩn nhẹ (~10KB) để đồng bộ mượt mà.</span>
+          </div>
+
+          <!-- Preset Avatar Emoji nhanh -->
+          <div class="pt-1">
+            <span class="text-[11px] font-semibold text-slate-500">Hoặc chọn nhanh avatar biểu tượng:</span>
+            <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
+              <button type="button" onclick="setAvatarPreset('🌿')" class="w-8 h-8 rounded-xl bg-white border border-slate-200 hover:border-forest text-sm">🌿</button>
+              <button type="button" onclick="setAvatarPreset('🌻')" class="w-8 h-8 rounded-xl bg-white border border-slate-200 hover:border-forest text-sm">🌻</button>
+              <button type="button" onclick="setAvatarPreset('🐱')" class="w-8 h-8 rounded-xl bg-white border border-slate-200 hover:border-forest text-sm">🐱</button>
+              <button type="button" onclick="setAvatarPreset('💻')" class="w-8 h-8 rounded-xl bg-white border border-slate-200 hover:border-forest text-sm">💻</button>
+              <button type="button" onclick="setAvatarPreset('☕')" class="w-8 h-8 rounded-xl bg-white border border-slate-200 hover:border-forest text-sm">☕</button>
+              <button type="button" onclick="setAvatarPreset('🚀')" class="w-8 h-8 rounded-xl bg-white border border-slate-200 hover:border-forest text-sm">🚀</button>
+              <button type="button" onclick="setAvatarPreset('🌸')" class="w-8 h-8 rounded-xl bg-white border border-slate-200 hover:border-forest text-sm">🌸</button>
+              <button type="button" onclick="setAvatarPreset('⚡')" class="w-8 h-8 rounded-xl bg-white border border-slate-200 hover:border-forest text-sm">⚡</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Bảng màu giao diện (Theme) -->
+        <div class="bg-forest-subtle/70 p-4 rounded-2xl border border-forest-light space-y-2">
+          <label class="block text-xs font-bold text-slate-700">Màu sắc chủ đạo của bạn</label>
+          <div id="settingsThemeOptions" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+        </div>
+
+        <!-- 3. Âm thanh phòng học (Vào & Rời) -->
+        <div class="bg-forest-subtle/70 p-4 rounded-2xl border border-forest-light space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <label class="block text-xs font-bold text-slate-700">Âm báo phòng học</label>
+              <p class="text-[11px] text-slate-500">Phát chuông nhẹ khi bạn học vào hoặc rời phòng</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="settingsSoundToggle" type="checkbox" checked class="sr-only peer" onchange="toggleSoundFromSettings(this.checked)">
+              <div class="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-forest"></div>
+            </label>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 pt-1">
+            <span class="text-[11px] font-semibold text-slate-600">Âm lượng</span>
+            <input
+              id="settingsVolumeSlider"
+              type="range"
+              min="0.05"
+              max="0.6"
+              step="0.05"
+              value="0.25"
+              oninput="updateJoinSoundVolume(this.value)"
+              class="w-32 accent-forest cursor-pointer"
+            />
+          </div>
+
+          <!-- Nút nghe thử chuông vào/rời -->
+          <div class="flex items-center gap-2 pt-1 border-t border-forest-light/60">
+            <button type="button" onclick="SoundService.playJoinChime()" class="px-3 py-1 rounded-full bg-white hover:bg-forest-light text-forest text-[11px] font-bold border border-forest-light transition flex items-center gap-1">
+              🔔 Thử âm vào
+            </button>
+            <button type="button" onclick="SoundService.playLeaveChime()" class="px-3 py-1 rounded-full bg-white hover:bg-forest-light text-forest text-[11px] font-bold border border-forest-light transition flex items-center gap-1">
+              🚪 Thử âm rời
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <button type="button" onclick="handleLogout()" class="text-xs font-bold text-rose-600 hover:underline flex items-center gap-1">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Đăng xuất
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 rounded-full text-xs font-bold text-slate-600 hover:bg-slate-100">Đóng</button>
+            <button type="submit" class="px-6 py-2.5 rounded-full bg-forest hover:bg-forest-dark text-white text-xs font-bold transition shadow">
+              Lưu thay đổi
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= JAVASCRIPT LOGIC, REAL-TIME ADAPTER & FEATURES ================= -->
+  <script>
+    /**
+     * =========================================================================
+     * 1. CẤU HÌNH ĐỒNG BỘ THỜI GIAN THỰC (FIREBASE REALTIME DATABASE)
+     * =========================================================================
+     * 🌐 HƯỚNG DẪN KÍCH HOẠT ĐỒNG BỘ REAL-TIME QUA INTERNET (GIỮA 2 THIẾT BỊ KHÁC NHAU):
+     * 
+     * Bước 1: Truy cập https://console.firebase.google.com/ và đăng nhập tài khoản Google.
+     * Bước 2: Bấm "Add project" (Tạo dự án mới) -> Đặt tên dự án (VD: lang-nghe-code) -> Bấm Continue.
+     * Bước 3: Ở menu bên trái, tìm mục "Build" -> Chọn "Realtime Database" -> Bấm "Create Database".
+     *         - Chọn vị trí máy chủ (nên chọn Singapore: asia-southeast1 hoặc Mỹ: us-central1).
+     *         - Ở bước "Security rules", chọn "Start in test mode" (cho phép read/write = true) -> Enable.
+     * Bước 4: Vào Project Settings (biểu tượng bánh răng góc trên trái) -> Mục "Your apps" -> Bấm biểu tượng Web (</>)
+     *         để tạo Web App -> Copy các thông số và dán vào FIREBASE_CONFIG bên dưới.
+     * 
+     * 📌 CHẾ ĐỘ DỰ PHÒNG TỰ ĐỘNG (FALLBACK MODE):
+     * - Khi chưa điền `databaseURL`, web sẽ TỰ ĐỘNG chạy chế độ "Đồng bộ cục bộ" (Local BroadcastChannel + localStorage).
+     *   Chế độ này cho phép 2 bạn mở 2 tab/cửa sổ trên cùng máy để test real-time mượt mà không cần mạng!
+     * - Ngay khi điền `databaseURL` và `apiKey`, web sẽ chuyển sang biểu tượng màu xanh "Real-time (Firebase Internet)"
+     *   và đồng bộ xuyên thiết bị (máy tính - điện thoại) mà không cần nhấn F5!
+     */
+    const FIREBASE_CONFIG = {
+      apiKey: "",
+      authDomain: "",
+      databaseURL: "", // <-- Dán URL Firebase Realtime Database vào đây (VD: https://ten-du-an-default-rtdb.asia-southeast1.firebasedatabase.app)
+      projectId: "",
+      storageBucket: "",
+      messagingSenderId: "",
+      appId: ""
+    };
+
+    const FIREBASE_ROOT_PATH = 'lang_nghe_code_v3';
+    const LOCAL_STORAGE_KEY = 'POULLS_DUYEN_THANG_SANCTUARY_V3';
+    const SESSION_STORAGE_KEY = 'POULLS_AUTH_SESSION_V3';
+
+    /**
+     * =========================================================================
+     * 2. CẤU HÌNH TÀI KHOẢN ĐĂNG NHẬP (CLIENT-SIDE AUTH)
+     * =========================================================================
+     * 🔒 BẢO MẬT & TRIỂN KHAI (DEPLOY):
+     * - Với kiến trúc web tĩnh phía client (Static Web App không server backend), tài khoản được cấu hình
+     *   trực tiếp tại đây để hai bạn dễ dùng và đăng nhập nhanh chóng.
+     * - KHUYẾN NGHỊ BẢO MẬT KHI ĐƯA LÊN GITHUB:
+     *   + Hãy tạo Repository ở chế độ PRIVATE (Riêng tư), KHÔNG để Public.
+     *   + Khi deploy lên Vercel hoặc Netlify, liên kết trực tiếp với Private GitHub Repo đó. Trang web sẽ
+     *     hoạt động online bình thường mà người ngoài không thể đọc mã nguồn hay mật khẩu của hai bạn.
+     *   + Đổi mật khẩu bên dưới sang mật khẩu riêng của hai bạn trước khi đưa lên mạng!
+     */
+    const AUTH_ACCOUNTS = {
+      duyen: {
+        userKey: 'me',
+        username: 'duyen',
+        password: 'duyen123', // <-- Đổi mật khẩu tài khoản duyen tại đây
+        displayName: 'duyen',
+        role: 'Nghệ nhân Code',
+        avatar: '🌿',
+        defaultTheme: 'forest'
+      },
+      thang: {
+        userKey: 'friend',
+        username: 'thang',
+        password: 'thang123', // <-- Đổi mật khẩu tài khoản thang tại đây
+        displayName: 'thang',
+        role: 'Kiến trúc sư Code',
+        avatar: '🌻',
+        defaultTheme: 'ocean'
+      }
+    };
+
+    /**
+     * =========================================================================
+     * 3. BẢNG MÀU GIAO DIỆN (THEMES)
+     * =========================================================================
+     */
+    const THEMES = {
+      forest: {
+        name: 'Xanh Rừng',
+        dot: '#3D6B35',
+        primaryRgb: '61 107 53',
+        primaryDarkRgb: '45 82 39',
+        lightRgb: '228 237 224',
+        subtleRgb: '241 246 239',
+        canvasRgb: '248 250 247',
+        bodyBg: '#E6ECE4',
+        pillBar: '#A3B899',
+        studyFrom: '#EAF1E6',
+        studyVia: '#F3F7F0',
+        studyTo: '#E2ECE9'
+      },
+      ocean: {
+        name: 'Xanh Đại Dương',
+        dot: '#1D5B79',
+        primaryRgb: '29 91 121',
+        primaryDarkRgb: '20 66 89',
+        lightRgb: '217 234 242',
+        subtleRgb: '238 246 250',
+        canvasRgb: '246 250 252',
+        bodyBg: '#DFEAF0',
+        pillBar: '#8BB2C4',
+        studyFrom: '#E2EFF5',
+        studyVia: '#EFF6FA',
+        studyTo: '#DCE8F2'
+      },
+      sunset: {
+        name: 'Cam Hoàng Hôn',
+        dot: '#C2592A',
+        primaryRgb: '194 89 42',
+        primaryDarkRgb: '154 67 28',
+        lightRgb: '250 230 220',
+        subtleRgb: '253 243 238',
+        canvasRgb: '253 250 248',
+        bodyBg: '#F2E7E1',
+        pillBar: '#D89B7E',
+        studyFrom: '#F9EAE2',
+        studyVia: '#FCF4EF',
+        studyTo: '#F5E4DA'
+      },
+      berry: {
+        name: 'Tím Mận',
+        dot: '#6D3B8E',
+        primaryRgb: '109 59 142',
+        primaryDarkRgb: '83 41 112',
+        lightRgb: '237 226 245',
+        subtleRgb: '247 242 251',
+        canvasRgb: '250 248 252',
+        bodyBg: '#ECE5F1',
+        pillBar: '#B092C4',
+        studyFrom: '#EFE6F5',
+        studyVia: '#F7F2FA',
+        studyTo: '#EAE2F3'
+      },
+      rose: {
+        name: 'Hồng Đất',
+        dot: '#B53D5E',
+        primaryRgb: '181 61 94',
+        primaryDarkRgb: '143 43 71',
+        lightRgb: '249 224 231',
+        subtleRgb: '253 241 245',
+        canvasRgb: '253 248 250',
+        bodyBg: '#F2E3E8',
+        pillBar: '#D48FA2',
+        studyFrom: '#F9E6EC',
+        studyVia: '#FCF3F6',
+        studyTo: '#F5E1E8'
+      }
+    };
+
+    /**
+     * =========================================================================
+     * 4. DỮ LIỆU MẶC ĐỊNH
+     * =========================================================================
+     */
+    const DEFAULT_SHARED_STATE = {
+      notes: [
+        {
+          id: 'n1',
+          author: 'me',
+          visibility: 'partner',
+          title: 'Lời nhắn nhỏ gửi thang cho kỳ thi tuần tới 🍀',
+          content: 'Chúc thang tuần sau thi tốt nhé! Tối nào rảnh thì vào Phòng học chung bật Pomodoro 25 phút vừa ôn bài vừa nghe nhạc cùng duyen.',
+          createdAt: '2025-05-10T20:15:00'
+        },
+        {
+          id: 'n2',
+          author: 'friend',
+          visibility: 'both',
+          title: 'Danh sách quán đồ nướng & lẩu hai đứa cần đi thử 🍲',
+          content: '1. Lẩu bò gỗ Đà Lạt khu bờ hồ\n2. Tiệm nướng sân vườn thông reo\n3. Quán trà chiều có bánh sừng bò nướng mật ong.',
+          createdAt: '2025-05-12T14:30:00'
+        },
+        {
+          id: 'n3',
+          author: 'me',
+          visibility: 'only_me',
+          title: 'Ý tưởng quà bất ngờ cho thang 🎁',
+          content: 'Chuẩn bị một cuốn photobook in tất cả ảnh trong mục Memory Gallery + 1 chiếc đèn bàn học màu xanh lá.',
+          createdAt: '2025-05-14T09:00:00'
+        }
+      ],
+      documents: [
+        {
+          id: 'd1',
+          title: 'Tổng hợp HTML/CSS & Tailwind Cheat Sheet',
+          description: 'Các thuộc tính Flexbox, Grid và Responsive hay dùng khi làm đồ án web.',
+          category: 'Code & Repo',
+          tags: ['HTML', 'CSS', 'Tailwind'],
+          link: 'https://tailwindcss.com/docs',
+          content: '- Dùng display: flex; justify-content: space-between; align-items: center để căn đều navbar.\n- Ưu tiên biến CSS :root khi cần đổi theme động theo user.',
+          author: 'me',
+          pinned: true,
+          createdAt: '2025-05-14T10:00:00'
+        },
+        {
+          id: 'd2',
+          title: 'Bộ đề ôn tập C/C++ cơ bản đến nâng cao',
+          description: 'Gồm bài tập con trỏ, mảng 2 chiều, struct và xử lý file.',
+          category: 'Đề thi & Ôn tập',
+          tags: ['C++', 'Thuật toán'],
+          link: 'https://cplusplus.com/doc/tutorial/',
+          content: 'Nhớ giải phóng bộ nhớ sau khi cấp phát động và kiểm tra điều kiện biên của vòng lặp.',
+          author: 'friend',
+          pinned: false,
+          createdAt: '2025-05-15T15:30:00'
+        }
+      ],
+      photos: [
+        {
+          id: 'p1',
+          title: 'Đồi cỏ xanh sau cơn mưa chiều',
+          category: 'Đi chơi',
+          date: '2025-04-21',
+          author: 'me',
+          description: 'Chuyến đi ngẫu hứng cuối tuần của duyen và thang, không khí trong lành và bình yên cực kỳ.',
+          url: 'https://images.unsplash.com/photo-1501785888041-af3ef285b470?auto=format&fit=crop&w=900&q=80'
+        },
+        {
+          id: 'p2',
+          title: 'Góc bàn học & ly Matcha Latte',
+          category: 'Học tập',
+          date: '2025-05-02',
+          author: 'friend',
+          description: 'Ngồi chạy deadline 4 tiếng đồng hồ nhưng nhờ có bánh ngọt nên vẫn vui.',
+          url: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=900&q=80'
+        },
+        {
+          id: 'p3',
+          title: 'Bữa brunch chủ nhật đầy nắng',
+          category: 'Ăn uống',
+          date: '2025-05-08',
+          author: 'friend',
+          description: 'Quán nhỏ nấp trong con hẻm nhiều cây xanh, đồ ăn ngon điểm 10.',
+          url: 'https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=900&q=80'
+        },
+        {
+          id: 'p4',
+          title: 'Hoàng hôn bên hiên nhà gỗ',
+          category: 'Đời thường',
+          date: '2025-05-13',
+          author: 'me',
+          description: 'Khoảnh khắc mặt trời lặn sau rặng thông giống hệt bức ảnh tụi mình thích.',
+          url: 'https://images.unsplash.com/photo-1449844908441-8829872d2607?auto=format&fit=crop&w=900&q=80'
+        }
+      ],
+      songs: [
+        {
+          id: 's1',
+          videoId: 'jfKfPfyJRdk',
+          title: 'Lofi Hip Hop Radio — Beats to Relax/Study to',
+          addedBy: 'me',
+          likedBy: ['me', 'friend'],
+          comments: [
+            { id: 'c1', author: 'me', text: 'Beat lofi này nghe êm tai ghê, mở lúc giải bài tập siêu vào luôn 🌿', songTimestamp: '00:45', createdAt: '20:10' },
+            { id: 'c2', author: 'friend', text: 'Chuẩn luôn duyen ơi, đoạn tiếng mưa rơi ở khúc này nghe thư giãn thật sự!', songTimestamp: '01:24', createdAt: '20:12' }
+          ]
+        },
+        {
+          id: 's2',
+          videoId: 'DWcJFNfaw9c',
+          title: 'Ambient Study Music To Concentrate (Forest Vibes)',
+          addedBy: 'friend',
+          likedBy: ['me', 'friend'],
+          comments: [
+            { id: 'c3', author: 'friend', text: 'Bài này thang mới tìm được, có tiếng gió rừng thông hợp gu hai đứa nè 🌲', songTimestamp: '02:15', createdAt: '21:00' }
+          ]
+        },
+        {
+          id: 's3',
+          videoId: '5yx6BWlEVcY',
+          title: 'Chillhop Music — Jazzy & Lofi Beats',
+          addedBy: 'me',
+          likedBy: ['me'],
+          comments: []
+        }
+      ],
+      currentSongIndex: 0,
+      studyRoom: {
+        meInRoom: false,
+        friendInRoom: false,
+        meStatus: 'Đang ôn tập Từ vựng & Ngữ pháp',
+        friendStatus: 'Đang làm slide thuyết trình nhóm 📚',
+        totalSecondsAccumulated: 4500,
+        timerMode: 'stopwatch',
+        isTimerRunning: false,
+        timerStartedAt: null,
+        timerBaseSeconds: 0,
+        pomodoroBaseRemaining: 25 * 60,
+        isPomodoroBreak: false
+      }
+    };
+
+    const DEFAULT_USER_DATA = {
+      me: {
+        theme: 'forest',
+        profile: { name: 'duyen', role: 'Nghệ nhân Code', avatar: '🌿' },
+        todos: [
+          { id: 't_me_1', text: 'Hoàn thiện bài tập giao diện HTML/CSS', priority: 'high', completed: false, createdAt: Date.now() - 300000 },
+          { id: 't_me_2', text: 'Ôn 20 từ vựng tiếng Anh trước khi ngủ', priority: 'medium', completed: true, createdAt: Date.now() - 600000 }
+        ]
+      },
+      friend: {
+        theme: 'ocean',
+        profile: { name: 'thang', role: 'Kiến trúc sư Code', avatar: '🌻' },
+        todos: [
+          { id: 't_fr_1', text: 'Code xong phần thuật toán C++', priority: 'high', completed: false, createdAt: Date.now() - 200000 },
+          { id: 't_fr_2', text: 'Chuẩn bị tài liệu thuyết trình nhóm', priority: 'medium', completed: false, createdAt: Date.now() - 500000 }
+        ]
+      }
+    };
+
+    const USERS_META = {
+      me: { id: 'me', name: 'duyen', role: 'Nghệ nhân Code', avatar: '🌿' },
+      friend: { id: 'friend', name: 'thang', role: 'Kiến trúc sư Code', avatar: '🌻' }
+    };
+
+    /**
+     * =========================================================================
+     * 5. REAL-TIME SYNC ADAPTER (FIREBASE RTDB + FALLBACK BROADCASTCHANNEL)
+     * =========================================================================
+     */
+    const SyncAdapter = {
+      mode: 'local',
+      dbRef: null,
+      channel: null,
+      clientId: 'cli_' + Math.random().toString(36).slice(2, 10),
+      onRemoteUpdate: null,
+
+      init(onRemoteUpdateCallback) {
+        this.onRemoteUpdate = onRemoteUpdateCallback;
+        const hasFirebaseConfig = Boolean(FIREBASE_CONFIG.databaseURL && FIREBASE_CONFIG.databaseURL.startsWith('http'));
+
+        if (hasFirebaseConfig && typeof firebase !== 'undefined') {
+          try {
+            if (!firebase.apps.length) {
+              firebase.initializeApp(FIREBASE_CONFIG);
+            }
+            const db = firebase.database();
+            this.dbRef = db.ref(FIREBASE_ROOT_PATH);
+            this.mode = 'firebase';
+            this.updateStatusBadge('firebase');
+
+            this.dbRef.on('value', (snapshot) => {
+              const val = snapshot.val();
+              if (!val) {
+                const initialPayload = this.buildDefaultPayload();
+                this.dbRef.set(initialPayload);
+                return;
+              }
+              if (this.onRemoteUpdate) {
+                this.onRemoteUpdate(this.normalizePayload(val), val._lastUpdatedBy !== this.clientId);
+              }
+            });
+            return;
+          } catch (err) {
+            console.warn('Không thể kết nối Firebase, dùng fallback:', err);
+          }
+        }
+
+        this.mode = 'local';
+        this.updateStatusBadge('local');
+
+        if ('BroadcastChannel' in window) {
+          this.channel = new BroadcastChannel('lang_nghe_code_sync_v3');
+          this.channel.onmessage = (event) => {
+            if (event.data && event.data.sender !== this.clientId && this.onRemoteUpdate) {
+              this.onRemoteUpdate(this.normalizePayload(event.data.payload), true);
+            }
+          };
+        }
+
+        window.addEventListener('storage', (e) => {
+          if (e.key === LOCAL_STORAGE_KEY && e.newValue && this.onRemoteUpdate) {
+            try {
+              const parsed = JSON.parse(e.newValue);
+              this.onRemoteUpdate(this.normalizePayload(parsed), true);
+            } catch (_) {}
+          }
+        });
+
+        const localData = this.loadLocal();
+        if (this.onRemoteUpdate) {
+          this.onRemoteUpdate(localData, false);
+        }
+      },
+
+      buildDefaultPayload() {
+        return {
+          shared: JSON.parse(JSON.stringify(DEFAULT_SHARED_STATE)),
+          userData: JSON.parse(JSON.stringify(DEFAULT_USER_DATA)),
+          _lastUpdatedBy: this.clientId,
+          _updatedAt: Date.now()
+        };
+      },
+
+      normalizePayload(raw) {
+        const base = this.buildDefaultPayload();
+        const shared = { ...base.shared, ...(raw.shared || {}) };
+        shared.notes = Array.isArray(shared.notes) ? shared.notes : [];
+        shared.documents = Array.isArray(shared.documents) ? shared.documents : [];
+        shared.photos = Array.isArray(shared.photos) ? shared.photos : [];
+        shared.songs = Array.isArray(shared.songs) && shared.songs.length > 0 ? shared.songs : base.shared.songs;
+        shared.songs.forEach(s => {
+          if (!Array.isArray(s.comments)) s.comments = [];
+          if (!Array.isArray(s.likedBy)) s.likedBy = [];
+        });
+        shared.studyRoom = { ...base.shared.studyRoom, ...(shared.studyRoom || {}) };
+
+        const userData = {
+          me: {
+            theme: (raw.userData && raw.userData.me && raw.userData.me.theme) || base.userData.me.theme,
+            profile: (raw.userData && raw.userData.me && raw.userData.me.profile) || base.userData.me.profile,
+            todos: (raw.userData && raw.userData.me && Array.isArray(raw.userData.me.todos)) ? raw.userData.me.todos : []
+          },
+          friend: {
+            theme: (raw.userData && raw.userData.friend && raw.userData.friend.theme) || base.userData.friend.theme,
+            profile: (raw.userData && raw.userData.friend && raw.userData.friend.profile) || base.userData.friend.profile,
+            todos: (raw.userData && raw.userData.friend && Array.isArray(raw.userData.friend.todos)) ? raw.userData.friend.todos : []
+          }
+        };
+
+        return { shared, userData };
+      },
+
+      loadLocal() {
+        try {
+          const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+          if (!raw) {
+            const def = this.buildDefaultPayload();
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(def));
+            return this.normalizePayload(def);
+          }
+          return this.normalizePayload(JSON.parse(raw));
+        } catch (_) {
+          return this.normalizePayload(this.buildDefaultPayload());
+        }
+      },
+
+      saveAll(shared, userData) {
+        const payload = {
+          shared,
+          userData,
+          _lastUpdatedBy: this.clientId,
+          _updatedAt: Date.now()
+        };
+
+        try {
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
+        } catch (e) {
+          console.warn('localStorage full:', e);
+        }
+
+        if (this.mode === 'firebase' && this.dbRef) {
+          this.dbRef.set(payload).catch(err => console.error('Lỗi Firebase:', err));
+        } else if (this.channel) {
+          this.channel.postMessage({ sender: this.clientId, payload });
+        }
+      },
+
+      updateStatusBadge(mode) {
+        const el = document.getElementById('syncStatusBadge');
+        if (!el) return;
+        if (mode === 'firebase') {
+          el.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+          el.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Real-time (Firebase)';
+        } else {
+          el.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+          el.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Đồng bộ cục bộ';
+        }
+      }
+    };
+
+    /**
+     * =========================================================================
+     * 6. ÂM BÁO NHỎ BẰNG WEB AUDIO API (VÀO / RỜI PHÒNG HỌC)
+     * =========================================================================
+     */
+    const SoundService = {
+      enabled: true,
+      volume: 0.25,
+      audioCtx: null,
+
+      getContext() {
+        if (!this.audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) this.audioCtx = new Ctx();
+        }
+        if (this.audioCtx && this.audioCtx.state === 'suspended') {
+          this.audioCtx.resume().catch(() => {});
+        }
+        return this.audioCtx;
+      },
+
+      // Phát tiếng chuông 2 nốt cao dần (C5 -> E5) khi vào phòng
+      playJoinChime() {
+        if (!this.enabled) return;
+        const ctx = this.getContext();
+        if (!ctx) return;
+
+        const now = ctx.currentTime;
+        const notes = [523.25, 659.25]; // C5 và E5
+
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(this.volume, now + idx * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.48);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.52);
+        });
+      },
+
+      // Phát tiếng chuông 2 nốt trầm dần (E4 -> C4) khi rời phòng
+      playLeaveChime() {
+        if (!this.enabled) return;
+        const ctx = this.getContext();
+        if (!ctx) return;
+
+        const now = ctx.currentTime;
+        const notes = [329.63, 261.63]; // E4 và C4
+
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(this.volume * 0.85, now + idx * 0.14 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.14 + 0.42);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.46);
+        });
+      }
+    };
+
+    // ================= STATE TOÀN CỤC CỦA ỨNG DỤNG =================
+    let currentUserKey = null;
+    let sharedState = JSON.parse(JSON.stringify(DEFAULT_SHARED_STATE));
+    let userDataState = JSON.parse(JSON.stringify(DEFAULT_USER_DATA));
+
+    let currentGalleryCategory = 'Tất cả';
+    let currentGalleryView = 'grid';
+    let currentDocCategory = 'Tất cả';
+    let currentTodoFilter = 'all';
+    let currentMusicTab = 'all';
+    let loadedSongVideoId = null;
+    let uploadedBase64List = [];
+    let lastAddedCommentId = null;
+    let pendingDeletePhotoId = null;
+    let tempSettingsAvatar = '🌿';
+
+    let hasInitializedPresence = false;
+    let prevPresence = { meInRoom: false, friendInRoom: false };
+
+    let clockTickInterval = null;
+    let lastAccumulatedTick = Date.now();
+
+    /**
+     * HÀM RENDER AVATAR ĐA NĂNG
+     * Tự động nhận diện nếu là URL/Base64 ảnh (data:image/...) thì render <img>, nếu là emoji thì render <span>
+     */
+    function getAvatarMarkup(avatar, extraClasses = 'w-6 h-6 rounded-full') {
+      const safe = avatar || '🌿';
+      if (typeof safe === 'string' && (safe.startsWith('data:image/') || safe.startsWith('http://') || safe.startsWith('https://'))) {
+        return `<img src="${safe}" class="${extraClasses} object-cover shrink-0 inline-block align-middle border border-black/10 shadow-xs" alt="avatar" />`;
+      }
+      return `<span class="${extraClasses} inline-flex items-center justify-center shrink-0 select-none">${safe}</span>`;
+    }
+
+    // Biểu tượng icon dạng text ngắn gọn cho Toast/Thông báo
+    function getAvatarTextIcon(avatar) {
+      if (typeof avatar === 'string' && (avatar.startsWith('data:image/') || avatar.startsWith('http'))) {
+        return '👤';
+      }
+      return avatar || '👤';
+    }
+
+    // Lấy thông tin hồ sơ người dùng (hỗ trợ đổi tên & avatar cá nhân hóa)
+    function getUserProfile(userKey) {
+      const custom = userDataState[userKey]?.profile;
+      const base = USERS_META[userKey] || USERS_META.me;
+      return {
+        id: userKey,
+        name: custom?.name || base.name,
+        avatar: custom?.avatar || base.avatar,
+        role: custom?.role || base.role
+      };
+    }
+
+    // ================= KHỞI TẠO KHI TẢI TRANG =================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderThemeSwatches();
+      setupDragAndDrop();
+
+      SyncAdapter.init((normalizedData, isFromRemote) => {
+        handleIncomingState(normalizedData, isFromRemote);
+      });
+
+      // KIỂM TRA PHIÊN ĐĂNG NHẬP (Chỉ vào thẳng nếu có session hợp lệ)
+      const savedSession = getSavedSession();
+      if (savedSession && savedSession.userKey && USERS_META[savedSession.userKey]) {
+        completeLogin(savedSession.userKey, false);
+      } else {
+        // Chưa đăng nhập -> Hiện màn hình đăng nhập khóa toàn bộ nội dung
+        showAuthOverlay();
+      }
+
+      clockTickInterval = setInterval(tickStudyClockUI, 1000);
+      lucide.createIcons();
+    });
+
+    function persistState() {
+      SyncAdapter.saveAll(sharedState, userDataState);
+    }
+
+    // Xử lý dữ liệu đồng bộ đến (từ Firebase hoặc Tab khác)
+    function handleIncomingState(data, isFromRemote) {
+      const oldSongId = sharedState.songs[sharedState.currentSongIndex]?.videoId;
+      const incomingSr = data.shared.studyRoom;
+
+      // Kiểm tra sự kiện người khác vào / rời phòng học
+      if (hasInitializedPresence && currentUserKey) {
+        const otherKey = currentUserKey === 'me' ? 'friend' : 'me';
+        const prevOtherIn = otherKey === 'me' ? prevPresence.meInRoom : prevPresence.friendInRoom;
+        const nextOtherIn = otherKey === 'me' ? incomingSr.meInRoom : incomingSr.friendInRoom;
+
+        // Người kia vừa VÀO phòng
+        if (!prevOtherIn && nextOtherIn) {
+          SoundService.playJoinChime();
+          const otherUser = getUserProfile(otherKey);
+          showToast(`${getAvatarTextIcon(otherUser.avatar)} ${otherUser.name} vừa vào phòng học chung!`);
+        }
+        // Người kia vừa RỜI phòng
+        else if (prevOtherIn && !nextOtherIn) {
+          SoundService.playLeaveChime();
+          const otherUser = getUserProfile(otherKey);
+          showToast(`${getAvatarTextIcon(otherUser.avatar)} ${otherUser.name} đã rời phòng học.`);
+        }
+      }
+
+      prevPresence = {
+        meInRoom: Boolean(incomingSr.meInRoom),
+        friendInRoom: Boolean(incomingSr.friendInRoom)
+      };
+      hasInitializedPresence = true;
+
+      sharedState = data.shared;
+      userDataState = data.userData;
+
+      if (!currentUserKey) return;
+
+      applyUserTheme(userDataState[currentUserKey]?.theme || 'forest');
+      updateUserHeaderDisplay();
+
+      renderNotes();
+      renderTodos();
+      renderDocCategories();
+      renderDocs();
+      renderGalleryCategories();
+      renderGallery();
+      renderMusicSection();
+      renderSongComments();
+      renderStudyRoom();
+      updatePillBarStats();
+
+      const newSong = sharedState.songs[sharedState.currentSongIndex];
+      if (newSong && newSong.videoId !== loadedSongVideoId) {
+        loadSongIntoPlayers(sharedState.currentSongIndex, false, false);
+      }
+    }
+
+    // ================= 1. ĐĂNG NHẬP / ĐĂNG XUẤT =================
+    function getSavedSession() {
+      try {
+        const raw = localStorage.getItem(SESSION_STORAGE_KEY) || sessionStorage.getItem(SESSION_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function prefillLogin(username) {
+      document.getElementById('loginUsername').value = username;
+      document.getElementById('loginPassword').focus();
+      document.getElementById('loginErrorMsg').classList.add('hidden');
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('loginUsername').value.trim().toLowerCase();
+      const password = document.getElementById('loginPassword').value;
+      const remember = document.getElementById('loginRemember').checked;
+      const errEl = document.getElementById('loginErrorMsg');
+
+      const account = AUTH_ACCOUNTS[username];
+      if (!account || account.password !== password) {
+        errEl.textContent = 'Sai tên đăng nhập hoặc mật khẩu. Vui lòng kiểm tra lại!';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      const sessionObj = { userKey: account.userKey, username: account.username, loggedInAt: Date.now() };
+      
+      // Xóa phiên cũ để tránh xung đột
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+
+      if (remember) {
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionObj));
+      } else {
+        sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionObj));
+      }
+
+      SoundService.getContext();
+      completeLogin(account.userKey, true);
+    }
+
+    function completeLogin(userKey, showWelcomeToast = true) {
+      currentUserKey = userKey;
+      document.getElementById('authOverlay').classList.add('hidden');
+      document.getElementById('mainAppShell').classList.remove('hidden');
+
+      const savedTheme = userDataState[userKey]?.theme || (userKey === 'me' ? 'forest' : 'ocean');
+      applyUserTheme(savedTheme);
+
+      updateUserHeaderDisplay();
+
+      renderNotes();
+      renderTodos();
+      renderDocCategories();
+      renderDocs();
+      renderGalleryCategories();
+      renderGallery();
+      renderMusicSection();
+      loadSongIntoPlayers(sharedState.currentSongIndex || 0, false, false);
+      renderStudyRoom();
+      updatePillBarStats();
+      lucide.createIcons();
+
+      if (showWelcomeToast) {
+        const profile = getUserProfile(userKey);
+        showToast(`Chào mừng ${getAvatarTextIcon(profile.avatar)} ${profile.name} quay trở lại!`);
+      }
+    }
+
+    function handleLogout() {
+      // Xóa triệt để phiên đăng nhập ở cả 2 nơi
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      currentUserKey = null;
+      document.getElementById('loginForm').reset();
+      showAuthOverlay();
+      showToast('Đã đăng xuất tài khoản!');
+    }
+
+    function showAuthOverlay() {
+      document.getElementById('mainAppShell').classList.add('hidden');
+      document.getElementById('authOverlay').classList.remove('hidden');
+      closeSettingsModal();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      lucide.createIcons();
+    }
+
+    // ================= 2. ĐỔI MÀU GIAO DIỆN (THEME PER USER) =================
+    function renderThemeSwatches() {
+      const container = document.getElementById('themeSwatches');
+      if (!container) return;
+      container.innerHTML = Object.entries(THEMES).map(([key, theme]) => `
+        <button
+          type="button"
+          onclick="selectUserTheme('${key}')"
+          id="swatch-${key}"
+          title="${theme.name}"
+          style="background-color: ${theme.dot};"
+          class="w-4 h-4 rounded-full border-2 border-white shadow-sm hover:scale-110 transition">
+        </button>
+      `).join('');
+    }
+
+    function selectUserTheme(themeKey) {
+      if (!currentUserKey || !THEMES[themeKey]) return;
+      if (!userDataState[currentUserKey]) userDataState[currentUserKey] = { theme: themeKey, todos: [] };
+      userDataState[currentUserKey].theme = themeKey;
+      applyUserTheme(themeKey);
+      persistState();
+      showToast(`Đã đổi giao diện sang màu ${THEMES[themeKey].name}!`);
+    }
+
+    function applyUserTheme(themeKey) {
+      const t = THEMES[themeKey] || THEMES.forest;
+      const root = document.documentElement;
+      root.style.setProperty('--theme-primary-rgb', t.primaryRgb);
+      root.style.setProperty('--theme-primary-dark-rgb', t.primaryDarkRgb);
+      root.style.setProperty('--theme-light-rgb', t.lightRgb);
+      root.style.setProperty('--theme-subtle-rgb', t.subtleRgb);
+      root.style.setProperty('--theme-canvas-rgb', t.canvasRgb);
+      root.style.setProperty('--theme-body-bg', t.bodyBg);
+      root.style.setProperty('--theme-pill-bar', t.pillBar);
+      root.style.setProperty('--theme-study-from', t.studyFrom);
+      root.style.setProperty('--theme-study-via', t.studyVia);
+      root.style.setProperty('--theme-study-to', t.studyTo);
+
+      Object.keys(THEMES).forEach(k => {
+        const el = document.getElementById(`swatch-${k}`);
+        if (el) {
+          el.className = k === themeKey
+            ? 'w-4 h-4 rounded-full border-2 border-ink scale-110 shadow-sm transition'
+            : 'w-4 h-4 rounded-full border-2 border-white opacity-75 hover:opacity-100 hover:scale-110 transition';
+        }
+      });
+    }
+
+    // ================= TOAST THÔNG BÁO & ĐIỀU HƯỚNG =================
+    function showToast(message, undoCallback = null) {
+      const toast = document.getElementById('liveToast');
+      const text = document.getElementById('liveToastText');
+      const undoBtn = document.getElementById('liveToastUndoBtn');
+
+      text.textContent = message;
+      if (undoCallback) {
+        undoBtn.classList.remove('hidden');
+        undoBtn.onclick = () => {
+          undoCallback();
+          toast.classList.add('hidden');
+        };
+      } else {
+        undoBtn.classList.add('hidden');
+        undoBtn.onclick = null;
+      }
+
+      toast.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, undoCallback ? 5000 : 3000);
+    }
+
+    function switchSection(target) {
+      const sections = ['notes', 'todos', 'docs', 'gallery', 'music', 'study'];
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.className = 'nav-btn px-3 py-1.5 rounded-full text-xs font-semibold transition text-slate-600 hover:text-forest flex items-center gap-1.5 whitespace-nowrap';
+      });
+      const activeBtn = document.getElementById(`nav-${target}`);
+      if (activeBtn) {
+        activeBtn.className = 'nav-btn px-3 py-1.5 rounded-full text-xs font-semibold transition bg-forest text-white shadow-sm flex items-center gap-1.5 whitespace-nowrap';
+      }
+
+      sections.forEach(sec => {
+        const el = document.getElementById(`section-${sec}`);
+        if (!el) return;
+        if (target === 'all' || target === sec) {
+          el.classList.remove('hidden');
+        } else {
+          el.classList.add('hidden');
+        }
+      });
+    }
+
+    function handleGlobalSearch(query) {
+      document.getElementById('noteSearch').value = query;
+      document.getElementById('docSearchInput').value = query;
+      renderNotes();
+      renderDocs();
+      renderGallery(query);
+    }
+
+    function updatePillBarStats() {
+      document.getElementById('pillStatsNotes').textContent = `${sharedState.notes.length} Ghi chú`;
+      document.getElementById('pillStatsDocs').textContent = `${sharedState.documents.length} Tài liệu`;
+      document.getElementById('pillStatsPhotos').textContent = `${sharedState.photos.length} Ảnh`;
+      const currentSong = sharedState.songs[sharedState.currentSongIndex];
+      if (currentSong) {
+        document.getElementById('pillCurrentSong').textContent = `Đang phát: ${currentSong.title}`;
+      }
+    }
+
+    // ================= TÍNH NĂNG 1: GHI CHÚ CHUNG (SHARED NOTES) =================
+    function getVisibilityMeta(vis) {
+      if (vis === 'only_me') return { label: '🔒 Chỉ mình tôi', bg: 'bg-amber-50 border-amber-200/80', badge: 'bg-amber-100 text-amber-800' };
+      if (vis === 'partner') return { label: '💌 Gửi cho đối phương', bg: 'bg-forest-subtle border-forest/20', badge: 'bg-forest-light text-forest' };
+      return { label: '🤝 Cả hai cùng xem', bg: 'bg-white border-forest-light', badge: 'bg-slateBlue-light text-slateBlue-dark' };
+    }
+
+    function renderNotes() {
+      const search = (document.getElementById('noteSearch').value || '').toLowerCase();
+      const authorFilter = document.getElementById('noteFilterAuthor').value;
+      const visFilter = document.getElementById('noteFilterVisibility').value;
+      const dateFilter = document.getElementById('noteFilterDate').value;
+
+      const filtered = sharedState.notes.filter(note => {
+        if (note.visibility === 'only_me' && note.author !== currentUserKey) return false;
+        if (authorFilter !== 'all' && note.author !== authorFilter) return false;
+        if (visFilter !== 'all' && note.visibility !== visFilter) return false;
+        if (dateFilter && !note.createdAt.startsWith(dateFilter)) return false;
+        if (search && !note.title.toLowerCase().includes(search) && !note.content.toLowerCase().includes(search)) return false;
+        return true;
+      });
+
+      const grid = document.getElementById('notesGrid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-[24px] p-10 text-center border border-dashed border-forest-light"><p class="text-sm font-bold text-slate-500">Không tìm thấy ghi chú nào phù hợp.</p></div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(note => {
+        const authorObj = getUserProfile(note.author);
+        const visMeta = getVisibilityMeta(note.visibility);
+        const dateFormatted = new Date(note.createdAt).toLocaleString('vi-VN', {
+          day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+
+        return `
+          <article class="${visMeta.bg} rounded-[22px] p-5 shadow-soft border flex flex-col justify-between transition hover:-translate-y-1">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="text-[11px] font-bold px-3 py-1 rounded-full ${visMeta.badge}">${visMeta.label}</span>
+                <span class="text-[11px] text-slate-400 font-medium">${dateFormatted}</span>
+              </div>
+              <h3 class="text-base font-extrabold text-ink leading-snug">${escapeHtml(note.title)}</h3>
+              <p class="text-xs sm:text-sm text-slate-600 mt-2 whitespace-pre-line leading-relaxed">${escapeHtml(note.content)}</p>
+            </div>
+            <div class="flex items-center justify-between pt-4 mt-4 border-t border-slate-200/60">
+              <div class="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                ${getAvatarMarkup(authorObj.avatar, 'w-5 h-5 rounded-full')}
+                <span>${authorObj.name}</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <button onclick="openNoteModal('${note.id}')" class="px-3 py-1 rounded-full text-xs font-bold text-forest hover:bg-forest-light transition">Sửa</button>
+                <button onclick="deleteNote('${note.id}')" class="px-3 py-1 rounded-full text-xs font-bold text-rose-600 hover:bg-rose-50 transition">Xóa</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openNoteModal(noteId = null) {
+      document.getElementById('noteModal').classList.remove('hidden');
+      if (noteId) {
+        const note = sharedState.notes.find(n => n.id === noteId);
+        if (!note) return;
+        document.getElementById('noteModalTitle').textContent = 'Chỉnh Sửa Ghi Chú';
+        document.getElementById('noteIdInput').value = note.id;
+        document.getElementById('noteAuthorInput').value = note.author;
+        document.getElementById('noteVisibilityInput').value = note.visibility;
+        document.getElementById('noteTitleInput').value = note.title;
+        document.getElementById('noteContentInput').value = note.content;
+      } else {
+        document.getElementById('noteModalTitle').textContent = 'Viết Ghi Chú Mới';
+        document.getElementById('noteForm').reset();
+        document.getElementById('noteIdInput').value = '';
+        document.getElementById('noteAuthorInput').value = currentUserKey;
+      }
+    }
+
+    function closeNoteModal() { document.getElementById('noteModal').classList.add('hidden'); }
+
+    function handleSaveNote(e) {
+      e.preventDefault();
+      const id = document.getElementById('noteIdInput').value;
+      const author = document.getElementById('noteAuthorInput').value;
+      const visibility = document.getElementById('noteVisibilityInput').value;
+      const title = document.getElementById('noteTitleInput').value.trim();
+      const content = document.getElementById('noteContentInput').value.trim();
+
+      if (id) {
+        const idx = sharedState.notes.findIndex(n => n.id === id);
+        if (idx > -1) sharedState.notes[idx] = { ...sharedState.notes[idx], author, visibility, title, content };
+      } else {
+        sharedState.notes.unshift({ id: 'n_' + Date.now(), author, visibility, title, content, createdAt: new Date().toISOString() });
+      }
+
+      persistState();
+      closeNoteModal();
+      renderNotes();
+      updatePillBarStats();
+      showToast('Đã lưu và đồng bộ ghi chú!');
+    }
+
+    function deleteNote(noteId) {
+      if (!confirm('Bạn có chắc muốn xóa ghi chú này không?')) return;
+      sharedState.notes = sharedState.notes.filter(n => n.id !== noteId);
+      persistState();
+      renderNotes();
+      updatePillBarStats();
+    }
+
+    // ================= TÍNH NĂNG MỚI: TO-DO LIST RIÊNG THEO TỪNG USER =================
+    function getMyTodos() {
+      if (!currentUserKey) return [];
+      if (!userDataState[currentUserKey]) userDataState[currentUserKey] = { theme: 'forest', todos: [] };
+      if (!Array.isArray(userDataState[currentUserKey].todos)) userDataState[currentUserKey].todos = [];
+      return userDataState[currentUserKey].todos;
+    }
+
+    function setTodoFilter(filter) {
+      currentTodoFilter = filter;
+      document.querySelectorAll('.todo-filter-btn').forEach(btn => {
+        btn.className = 'todo-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-white text-slate-600 hover:text-forest transition';
+      });
+      const active = document.getElementById(`todoFilter-${filter}`);
+      if (active) active.className = 'todo-filter-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-forest text-white transition shadow-sm';
+      renderTodos();
+    }
+
+    function renderTodos() {
+      const todos = getMyTodos();
+      const sortOrder = document.getElementById('todoSortOrder').value;
+      const doneCount = todos.filter(t => t.completed).length;
+      const pct = todos.length > 0 ? Math.round((doneCount / todos.length) * 100) : 0;
+
+      document.getElementById('todoProgressText').textContent = `${doneCount}/${todos.length} hoàn thành (${pct}%)`;
+      document.getElementById('todoProgressBar').style.width = `${pct}%`;
+
+      let filtered = todos.filter(t => {
+        if (currentTodoFilter === 'active') return !t.completed;
+        if (currentTodoFilter === 'completed') return t.completed;
+        return true;
+      });
+
+      const prioRank = { high: 0, medium: 1, low: 2 };
+      filtered.sort((a, b) => {
+        if (sortOrder === 'pending_first') {
+          if (a.completed !== b.completed) return a.completed ? 1 : -1;
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        }
+        if (sortOrder === 'priority') {
+          if (prioRank[a.priority] !== prioRank[b.priority]) return prioRank[a.priority] - prioRank[b.priority];
+          return a.completed ? 1 : -1;
+        }
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+      const container = document.getElementById('todoListContainer');
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="p-8 text-center rounded-2xl bg-white border border-dashed border-forest-light text-xs font-semibold text-slate-500">Chưa có công việc nào trong mục này. Thêm việc mới ở trên nhé!</div>`;
+        return;
+      }
+
+      const prioBadge = {
+        high: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">Cao</span>',
+        medium: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Vừa</span>',
+        low: '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Thấp</span>'
+      };
+
+      container.innerHTML = filtered.map(todo => `
+        <div class="flex items-center justify-between gap-3 p-3.5 rounded-[18px] border transition ${
+          todo.completed ? 'bg-slate-50/80 border-slate-200/70 opacity-70' : 'bg-white border-forest-light hover:border-forest/40 shadow-xs'
+        }">
+          <label class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
+            <input
+              type="checkbox"
+              ${todo.completed ? 'checked' : ''}
+              onchange="toggleTodo('${todo.id}')"
+              class="w-4 h-4 rounded accent-forest shrink-0 cursor-pointer"
+            />
+            <span class="text-xs sm:text-sm font-semibold truncate ${todo.completed ? 'line-through text-slate-400' : 'text-ink'}">
+              ${escapeHtml(todo.text)}
+            </span>
+          </label>
+          <div class="flex items-center gap-2 shrink-0">
+            ${prioBadge[todo.priority] || prioBadge.medium}
+            <button onclick="deleteTodo('${todo.id}')" title="Xóa công việc" class="p-1.5 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function handleAddTodo(e) {
+      e.preventDefault();
+      const input = document.getElementById('todoInputText');
+      const priority = document.getElementById('todoInputPriority').value;
+      const text = input.value.trim();
+      if (!text) return;
+
+      const todos = getMyTodos();
+      todos.unshift({ id: 't_' + Date.now(), text, priority, completed: false, createdAt: Date.now() });
+      input.value = '';
+      persistState();
+      renderTodos();
+    }
+
+    function toggleTodo(todoId) {
+      const todos = getMyTodos();
+      const item = todos.find(t => t.id === todoId);
+      if (item) {
+        item.completed = !item.completed;
+        persistState();
+        renderTodos();
+      }
+    }
+
+    function deleteTodo(todoId) {
+      userDataState[currentUserKey].todos = getMyTodos().filter(t => t.id !== todoId);
+      persistState();
+      renderTodos();
+    }
+
+    function clearCompletedTodos() {
+      const todos = getMyTodos();
+      if (!todos.some(t => t.completed)) return;
+      userDataState[currentUserKey].todos = todos.filter(t => !t.completed);
+      persistState();
+      renderTodos();
+      showToast('Đã dọn các công việc hoàn thành!');
+    }
+
+    // ================= TÍNH NĂNG MỚI: TÀI LIỆU CHUNG (SHARED DOCUMENTS) =================
+    const DOC_CATEGORIES = ['Tất cả', 'Bài giảng', 'Code & Repo', 'Đề thi & Ôn tập', 'Tham khảo', 'Khác'];
+
+    function renderDocCategories() {
+      const container = document.getElementById('docCategoryTabs');
+      container.innerHTML = DOC_CATEGORIES.map(cat => {
+        const active = cat === currentDocCategory;
+        return `
+          <button
+            onclick="selectDocCategory('${cat}')"
+            class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${
+              active ? 'bg-forest text-white shadow-sm' : 'bg-white text-slate-600 hover:text-forest border border-slate-200'
+            }">
+            ${cat}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectDocCategory(cat) {
+      currentDocCategory = cat;
+      renderDocCategories();
+      renderDocs();
+    }
+
+    function renderDocs() {
+      const q = (document.getElementById('docSearchInput').value || '').toLowerCase();
+      let list = sharedState.documents.filter(d => {
+        if (currentDocCategory !== 'Tất cả' && d.category !== currentDocCategory) return false;
+        const tagStr = (d.tags || []).join(' ').toLowerCase();
+        if (q && !d.title.toLowerCase().includes(q) && !(d.description || '').toLowerCase().includes(q) && !tagStr.includes(q)) return false;
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+        return (b.createdAt || '').localeCompare(a.createdAt || '');
+      });
+
+      const grid = document.getElementById('docsGrid');
+      if (list.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-[24px] p-10 text-center border border-dashed border-forest-light"><p class="text-sm font-bold text-slate-500">Chưa có tài liệu nào phù hợp.</p></div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(doc => {
+        const authorObj = getUserProfile(doc.author);
+        const tagsHtml = (doc.tags || []).map(tag => `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-forest-subtle text-forest border border-forest-light">#${escapeHtml(tag)}</span>`).join('');
+
+        return `
+          <article class="bg-white rounded-[22px] p-5 shadow-soft border flex flex-col justify-between transition hover:-translate-y-1 ${doc.pinned ? 'border-forest ring-1 ring-forest/20' : 'border-forest-light'}">
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold px-3 py-1 rounded-full bg-forest-light text-forest">${escapeHtml(doc.category)}</span>
+                <button
+                  onclick="togglePinDoc('${doc.id}')"
+                  title="${doc.pinned ? 'Bỏ ghim' : 'Ghim tài liệu quan trọng'}"
+                  class="px-2.5 py-1 rounded-full text-[11px] font-bold transition ${doc.pinned ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-400 hover:text-forest'}">
+                  ${doc.pinned ? '📌 Đã ghim' : '📌 Ghim'}
+                </button>
+              </div>
+
+              <h3 class="text-base font-extrabold text-ink leading-snug">${escapeHtml(doc.title)}</h3>
+              <p class="text-xs text-slate-600 line-clamp-2 leading-relaxed">${escapeHtml(doc.description || 'Không có mô tả.')}</p>
+              ${tagsHtml ? `<div class="flex flex-wrap gap-1 pt-1">${tagsHtml}</div>` : ''}
+            </div>
+
+            <div class="flex items-center justify-between pt-4 mt-4 border-t border-slate-100 gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${getAvatarMarkup(authorObj.avatar, 'w-5 h-5 rounded-full')}
+                <span class="text-[11px] font-bold text-slate-600 truncate">${authorObj.name}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="openDocPreview('${doc.id}')" class="px-3 py-1 rounded-full text-xs font-bold bg-forest-subtle text-forest hover:bg-forest-light transition">Xem nhanh</button>
+                ${doc.link ? `<a href="${escapeHtml(doc.link)}" target="_blank" rel="noopener noreferrer" title="Mở link" class="p-1.5 rounded-full bg-forest text-white hover:bg-forest-dark transition"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></a>` : ''}
+                <button onclick="deleteDoc('${doc.id}')" title="Xóa tài liệu" class="p-1.5 rounded-full text-rose-500 hover:bg-rose-50 transition"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function openDocModal() {
+      document.getElementById('docForm').reset();
+      document.getElementById('docIdInput').value = '';
+      document.getElementById('docModal').classList.remove('hidden');
+    }
+
+    function closeDocModal() { document.getElementById('docModal').classList.add('hidden'); }
+
+    function handleSaveDoc(e) {
+      e.preventDefault();
+      const title = document.getElementById('docTitleInput').value.trim();
+      const category = document.getElementById('docCategoryInput').value;
+      const tagsRaw = document.getElementById('docTagsInput').value.trim();
+      const link = document.getElementById('docLinkInput').value.trim();
+      const description = document.getElementById('docDescInput').value.trim();
+      const content = document.getElementById('docContentInput').value.trim();
+      const pinned = document.getElementById('docPinnedInput').checked;
+
+      const tags = tagsRaw ? tagsRaw.split(',').map(s => s.trim()).filter(Boolean) : [];
+
+      sharedState.documents.unshift({
+        id: 'd_' + Date.now(),
+        title,
+        category,
+        tags,
+        link,
+        description,
+        content,
+        pinned,
+        author: currentUserKey,
+        createdAt: new Date().toISOString()
+      });
+
+      persistState();
+      closeDocModal();
+      renderDocs();
+      updatePillBarStats();
+      showToast('Đã thêm tài liệu vào kho chung!');
+    }
+
+    function togglePinDoc(docId) {
+      const doc = sharedState.documents.find(d => d.id === docId);
+      if (!doc) return;
+      doc.pinned = !doc.pinned;
+      persistState();
+      renderDocs();
+    }
+
+    function openDocPreview(docId) {
+      const doc = sharedState.documents.find(d => d.id === docId);
+      if (!doc) return;
+      const authorObj = getUserProfile(doc.author);
+
+      document.getElementById('docPreviewCategory').textContent = doc.category;
+      document.getElementById('docPreviewTitle').textContent = doc.title;
+      document.getElementById('docPreviewMeta').innerHTML = `
+        <span>Thêm bởi</span>
+        ${getAvatarMarkup(authorObj.avatar, 'w-4 h-4 rounded-full')}
+        <span class="font-bold text-slate-700">${authorObj.name}</span>
+      `;
+      document.getElementById('docPreviewDesc').textContent = doc.description || '';
+      document.getElementById('docPreviewTags').innerHTML = (doc.tags || []).map(t => `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-forest-subtle text-forest">#${escapeHtml(t)}</span>`).join('');
+
+      const contentBox = document.getElementById('docPreviewContentBox');
+      if (doc.content) {
+        contentBox.textContent = doc.content;
+        contentBox.classList.remove('hidden');
+      } else {
+        contentBox.classList.add('hidden');
+      }
+
+      const linkBtn = document.getElementById('docPreviewLinkBtn');
+      if (doc.link) {
+        linkBtn.href = doc.link;
+        linkBtn.classList.remove('hidden');
+      } else {
+        linkBtn.classList.add('hidden');
+      }
+
+      document.getElementById('docPreviewModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeDocPreviewModal() { document.getElementById('docPreviewModal').classList.add('hidden'); }
+
+    function deleteDoc(docId) {
+      if (!confirm('Xóa tài liệu này khỏi kho chung?')) return;
+      sharedState.documents = sharedState.documents.filter(d => d.id !== docId);
+      persistState();
+      renderDocs();
+      updatePillBarStats();
+      showToast('Đã xóa tài liệu.');
+    }
+
+    // ================= TÍNH NĂNG 4: GALLERY + XÓA NHANH TRÊN THẺ =================
+    const GALLERY_CATEGORIES = ['Tất cả', 'Đi chơi', 'Ăn uống', 'Học tập', 'Đời thường'];
+
+    function renderGalleryCategories() {
+      const container = document.getElementById('galleryCategoryTabs');
+      container.innerHTML = GALLERY_CATEGORIES.map(cat => {
+        const active = cat === currentGalleryCategory;
+        return `
+          <button
+            onclick="selectGalleryCategory('${cat}')"
+            class="px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${
+              active ? 'bg-forest text-white shadow-sm' : 'bg-white text-slate-600 hover:text-forest border border-slate-200/80 shadow-xs'
+            }">
+            ${cat}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectGalleryCategory(cat) {
+      currentGalleryCategory = cat;
+      renderGalleryCategories();
+      renderGallery();
+    }
+
+    function setGalleryView(view) {
+      currentGalleryView = view;
+      document.getElementById('btnViewGrid').className = view === 'grid'
+        ? 'px-3 py-1.5 rounded-full bg-forest text-white transition'
+        : 'px-3 py-1.5 rounded-full text-slate-600 hover:text-forest transition';
+      document.getElementById('btnViewTimeline').className = view === 'timeline'
+        ? 'px-3 py-1.5 rounded-full bg-forest text-white transition'
+        : 'px-3 py-1.5 rounded-full text-slate-600 hover:text-forest transition';
+      renderGallery();
+    }
+
+    function requestQuickDeletePhoto(event, photoId) {
+      event.stopPropagation();
+      pendingDeletePhotoId = photoId;
+      renderGallery();
+    }
+
+    function cancelQuickDeletePhoto(event) {
+      event.stopPropagation();
+      pendingDeletePhotoId = null;
+      renderGallery();
+    }
+
+    function confirmQuickDeletePhoto(event, photoId) {
+      event.stopPropagation();
+      const removedIndex = sharedState.photos.findIndex(p => p.id === photoId);
+      if (removedIndex === -1) return;
+      const removedPhoto = sharedState.photos[removedIndex];
+
+      sharedState.photos.splice(removedIndex, 1);
+      pendingDeletePhotoId = null;
+      persistState();
+      renderGallery();
+      updatePillBarStats();
+
+      showToast(`Đã xóa "${removedPhoto.title}"`, () => {
+        sharedState.photos.splice(removedIndex, 0, removedPhoto);
+        persistState();
+        renderGallery();
+        updatePillBarStats();
+      });
+    }
+
+    function renderGallery(searchQuery = '') {
+      const sortOrder = document.getElementById('gallerySortOrder').value;
+      const q = searchQuery.toLowerCase();
+
+      let list = sharedState.photos.filter(p => {
+        if (currentGalleryCategory !== 'Tất cả' && p.category !== currentGalleryCategory) return false;
+        if (q && !p.title.toLowerCase().includes(q) && !(p.description || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      list.sort((a, b) => sortOrder === 'newest' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date));
+
+      const container = document.getElementById('galleryContainer');
+      if (list.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-[24px] p-10 text-center border border-dashed border-slate-300"><p class="text-sm font-bold text-slate-500">Chưa có bức ảnh nào trong danh mục này.</p></div>`;
+        return;
+      }
+
+      if (currentGalleryView === 'grid') {
+        container.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            ${list.map(photo => {
+              const authorObj = getUserProfile(photo.author);
+              const isConfirming = pendingDeletePhotoId === photo.id;
+
+              return `
+                <div onclick="openLightbox('${photo.id}')" class="group relative h-72 rounded-[22px] overflow-hidden shadow-soft cursor-pointer bg-slate-900">
+                  <img src="${photo.url}" alt="${escapeHtml(photo.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                  <div class="absolute inset-0 card-gradient-overlay"></div>
+
+                  <div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 z-10">
+                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-forest text-white shadow">${photo.category}</span>
+
+                    <div class="flex items-center gap-1.5">
+                      ${isConfirming ? `
+                        <button onclick="confirmQuickDeletePhoto(event, '${photo.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-rose-600 hover:bg-rose-700 text-white shadow transition">
+                          Xác nhận xóa
+                        </button>
+                        <button onclick="cancelQuickDeletePhoto(event)" class="px-2 py-1 rounded-full text-[11px] font-bold bg-white/95 text-slate-700 shadow">
+                          Hủy
+                        </button>
+                      ` : `
+                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-white/90 backdrop-blur-sm text-ink shadow">${photo.date}</span>
+                        <button
+                          onclick="requestQuickDeletePhoto(event, '${photo.id}')"
+                          title="Xóa nhanh ảnh này"
+                          class="w-7 h-7 rounded-full bg-white/90 hover:bg-rose-600 text-rose-600 hover:text-white flex items-center justify-center shadow transition">
+                          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                      `}
+                    </div>
+                  </div>
+
+                  <div class="absolute bottom-4 left-4 right-4 text-white">
+                    <h3 class="text-base font-extrabold leading-snug group-hover:text-forest-light transition">${escapeHtml(photo.title)}</h3>
+                    <p class="text-xs text-white/80 line-clamp-1 mt-0.5">${escapeHtml(photo.description || '')}</p>
+                    <div class="flex items-center justify-between text-[11px] text-white/75 mt-2 pt-2 border-t border-white/15">
+                      <div class="flex items-center gap-1 min-w-0">
+                        ${getAvatarMarkup(authorObj.avatar, 'w-4 h-4 rounded-full')}
+                        <span class="truncate">Đăng bởi ${authorObj.name}</span>
+                      </div>
+                      <span class="font-bold underline shrink-0">Xem ảnh →</span>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else {
+        container.innerHTML = `
+          <div class="relative border-l-2 border-forest/40 ml-4 pl-6 space-y-6">
+            ${list.map(photo => {
+              const authorObj = getUserProfile(photo.author);
+              const isConfirming = pendingDeletePhotoId === photo.id;
+
+              return `
+                <div onclick="openLightbox('${photo.id}')" class="relative bg-white rounded-[20px] p-4 shadow-soft border border-forest-light flex flex-col sm:flex-row gap-4 cursor-pointer hover:border-forest transition">
+                  <span class="w-3.5 h-3.5 rounded-full bg-forest border-2 border-white absolute -left-[31px] top-6"></span>
+                  <img src="${photo.url}" alt="${escapeHtml(photo.title)}" class="w-full sm:w-44 h-32 object-cover rounded-[14px] shrink-0" />
+                  <div class="flex flex-col justify-between flex-1">
+                    <div>
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 text-xs font-bold text-forest">
+                          <span>${photo.date}</span> • <span>${photo.category}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                          ${isConfirming ? `
+                            <button onclick="confirmQuickDeletePhoto(event, '${photo.id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-600 text-white">Xác nhận xóa</button>
+                            <button onclick="cancelQuickDeletePhoto(event)" class="px-2 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">Hủy</button>
+                          ` : `
+                            <button onclick="requestQuickDeletePhoto(event, '${photo.id}')" title="Xóa nhanh" class="p-1.5 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition">
+                              <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                          `}
+                        </div>
+                      </div>
+                      <h3 class="text-base font-extrabold text-ink mt-1">${escapeHtml(photo.title)}</h3>
+                      <p class="text-xs text-slate-600 mt-1">${escapeHtml(photo.description || '')}</p>
+                    </div>
+                    <div class="flex items-center gap-1.5 mt-2">
+                      ${getAvatarMarkup(authorObj.avatar, 'w-4 h-4 rounded-full')}
+                      <span class="text-[11px] font-bold text-slate-500">Đăng bởi ${authorObj.name}</span>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    function openPhotoModal() {
+      uploadedBase64List = [];
+      document.getElementById('photoForm').reset();
+      document.getElementById('photoDateInput').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('photoAuthorInput').value = currentUserKey;
+      document.getElementById('photoPreviewContainer').classList.add('hidden');
+      document.getElementById('photoPreviewGrid').innerHTML = '';
+      document.getElementById('photoModal').classList.remove('hidden');
+    }
+
+    function closePhotoModal() { document.getElementById('photoModal').classList.add('hidden'); }
+
+    function setupDragAndDrop() {
+      const dz = document.getElementById('dropZone');
+      if (!dz) return;
+      dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('bg-forest-light/80'); });
+      dz.addEventListener('dragleave', () => { dz.classList.remove('bg-forest-light/80'); });
+      dz.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dz.classList.remove('bg-forest-light/80');
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) processFiles(e.dataTransfer.files);
+      });
+    }
+
+    function handleFileSelect(event) {
+      if (event.target.files && event.target.files.length > 0) processFiles(event.target.files);
+    }
+
+    /**
+     * TỐI ƯU HÓA UPLOAD ẢNH GALLERY BẰNG HTML5 CANVAS
+     * Tự động scale kích thước (max 1280px) và nén JPEG 0.78
+     * Giúp giảm dung lượng từ 5MB-10MB/ảnh xuống còn ~90KB-160KB
+     * Tránh phình bộ nhớ localStorage và đồng bộ Firebase Realtime mượt mà
+     */
+    function processFiles(files) {
+      uploadedBase64List = [];
+      const previewGrid = document.getElementById('photoPreviewGrid');
+      previewGrid.innerHTML = '';
+      document.getElementById('photoPreviewContainer').classList.remove('hidden');
+
+      Array.from(files).forEach((file, index) => {
+        if (!file.type.startsWith('image/')) {
+          showToast(`File "${file.name}" không phải ảnh hợp lệ.`);
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const MAX_DIM = 1280;
+            let width = img.width;
+            let height = img.height;
+
+            if (width > height) {
+              if (width > MAX_DIM) {
+                height = Math.round((height * MAX_DIM) / width);
+                width = MAX_DIM;
+              }
+            } else {
+              if (height > MAX_DIM) {
+                width = Math.round((width * MAX_DIM) / height);
+                height = MAX_DIM;
+              }
+            }
+
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+
+            // Nén JPEG 0.78 tối ưu dung lượng và độ nét
+            const compressedBase64 = canvas.toDataURL('image/jpeg', 0.78);
+            uploadedBase64List.push(compressedBase64);
+
+            const previewImg = document.createElement('img');
+            previewImg.src = compressedBase64;
+            previewImg.className = 'w-full h-24 object-cover rounded-xl border border-forest-light shadow-xs';
+            previewGrid.appendChild(previewImg);
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function handleUrlPreview(url) {
+      if (!url) return;
+      uploadedBase64List = [url];
+      document.getElementById('photoPreviewContainer').classList.remove('hidden');
+      document.getElementById('photoPreviewGrid').innerHTML = `<img src="${url}" class="w-full h-24 object-cover rounded-xl border border-forest-light" />`;
+    }
+
+    function handleSavePhotos(e) {
+      e.preventDefault();
+      const title = document.getElementById('photoTitleInput').value.trim();
+      const category = document.getElementById('photoCategoryInput').value;
+      const date = document.getElementById('photoDateInput').value;
+      const author = document.getElementById('photoAuthorInput').value;
+      const description = document.getElementById('photoDescInput').value.trim();
+      const urlField = document.getElementById('photoUrlInput').value.trim();
+
+      const finalImages = uploadedBase64List.length > 0 ? uploadedBase64List : (urlField ? [urlField] : []);
+      if (finalImages.length === 0) {
+        alert('Vui lòng chọn ít nhất 1 ảnh từ máy hoặc dán link ảnh!');
+        return;
+      }
+
+      finalImages.forEach((imgSrc, idx) => {
+        sharedState.photos.unshift({
+          id: 'p_' + Date.now() + '_' + idx,
+          title: finalImages.length > 1 ? `${title} (#${idx + 1})` : title,
+          category, date, author, description, url: imgSrc
+        });
+      });
+
+      persistState();
+      closePhotoModal();
+      renderGallery();
+      updatePillBarStats();
+      showToast('Đã lưu ảnh vào Album chung!');
+    }
+
+    function openLightbox(photoId) {
+      const photo = sharedState.photos.find(p => p.id === photoId);
+      if (!photo) return;
+      const authorObj = getUserProfile(photo.author);
+
+      document.getElementById('lightboxImg').src = photo.url;
+      document.getElementById('lightboxCategory').textContent = photo.category;
+      document.getElementById('lightboxTitle').textContent = photo.title;
+      document.getElementById('lightboxDate').textContent = `Ngày chụp: ${photo.date}`;
+      document.getElementById('lightboxDesc').textContent = photo.description || 'Không có mô tả.';
+      document.getElementById('lightboxAuthor').innerHTML = `
+        ${getAvatarMarkup(authorObj.avatar, 'w-5 h-5 rounded-full')}
+        <span>Đăng bởi ${authorObj.name}</span>
+      `;
+
+      document.getElementById('lightboxDeleteBtn').onclick = () => {
+        if (confirm('Bạn có muốn xóa bức ảnh kỷ niệm này không?')) {
+          sharedState.photos = sharedState.photos.filter(p => p.id !== photoId);
+          persistState();
+          closeLightbox();
+          renderGallery();
+          updatePillBarStats();
+        }
+      };
+      document.getElementById('lightboxModal').classList.remove('hidden');
+    }
+
+    function closeLightbox() { document.getElementById('lightboxModal').classList.add('hidden'); }
+
+    // ================= TÍNH NĂNG 5: NGHE NHẠC YOUTUBE + LIVE COMMENTS =================
+    function extractYouTubeId(input) {
+      const trimmed = input.trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+      const regex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+      const match = trimmed.match(regex);
+      return match ? match[1] : null;
+    }
+
+    function setMusicTab(tab) {
+      currentMusicTab = tab;
+      document.getElementById('tabQueueAll').className = tab === 'all'
+        ? 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-forest text-white transition'
+        : 'px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-600 hover:text-forest transition';
+      document.getElementById('tabQueueMutual').className = tab === 'mutual'
+        ? 'px-3.5 py-1.5 rounded-full text-xs font-bold bg-rose-600 text-white transition flex items-center gap-1'
+        : 'px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-600 hover:text-rose-600 transition flex items-center gap-1';
+      renderMusicSection();
+    }
+
+    function loadSongIntoPlayers(index, autoplay = true, shouldPersist = true) {
+      if (sharedState.songs.length === 0) return;
+      sharedState.currentSongIndex = (index + sharedState.songs.length) % sharedState.songs.length;
+      const song = sharedState.songs[sharedState.currentSongIndex];
+      loadedSongVideoId = song.videoId;
+
+      const embedUrl = `https://www.youtube.com/embed/${song.videoId}?rel=0${autoplay ? '&autoplay=1' : ''}`;
+      document.getElementById('mainYoutubeIframe').src = embedUrl;
+      document.getElementById('studyMiniYoutubeIframe').src = `https://www.youtube.com/embed/${song.videoId}?rel=0`;
+
+      if (shouldPersist) persistState();
+      updateNowPlayingMetadata();
+      renderMusicSection();
+      renderSongComments();
+      updatePillBarStats();
+    }
+
+    function updateNowPlayingMetadata() {
+      const song = sharedState.songs[sharedState.currentSongIndex];
+      if (!song) return;
+      const addedByUser = getUserProfile(song.addedBy);
+      document.getElementById('nowPlayingAddedByUser').innerHTML = `
+        ${getAvatarMarkup(addedByUser.avatar, 'w-4 h-4 rounded-full')}
+        <span>${addedByUser.name}</span>
+      `;
+      document.getElementById('nowPlayingTitle').textContent = song.title;
+      document.getElementById('miniPlayerSongTitle').textContent = song.title;
+      document.getElementById('miniPlayerSongMeta').textContent = `Thêm bởi ${addedByUser.name}`;
+      document.getElementById('mainCommentSongSubtitle').textContent = `Đang gắn với bài: ${song.title}`;
+
+      const isLikedByMe = song.likedBy.includes(currentUserKey);
+      const isMutual = song.likedBy.includes('me') && song.likedBy.includes('friend');
+      const likeText = document.getElementById('nowPlayingLikeText');
+      const likeBtn = document.getElementById('nowPlayingLikeBtn');
+
+      if (isMutual) {
+        likeText.textContent = '❤️ Hai đứa cùng thích';
+        likeBtn.className = 'px-4 py-2 rounded-full bg-rose-600 text-white text-xs font-bold flex items-center gap-1.5 transition shadow-sm';
+      } else if (isLikedByMe) {
+        likeText.textContent = 'Đã thả tim';
+        likeBtn.className = 'px-4 py-2 rounded-full bg-rose-100 text-rose-700 text-xs font-bold flex items-center gap-1.5 transition border border-rose-300';
+      } else {
+        likeText.textContent = 'Thả tim';
+        likeBtn.className = 'px-4 py-2 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold flex items-center gap-1.5 transition border border-rose-200';
+      }
+    }
+
+    function renderMusicSection() {
+      const allSongs = sharedState.songs;
+      const mutualSongs = allSongs.filter(s => s.likedBy.includes('me') && s.likedBy.includes('friend'));
+      document.getElementById('countAllSongs').textContent = allSongs.length;
+      document.getElementById('countMutualSongs').textContent = mutualSongs.length;
+
+      const listToShow = currentMusicTab === 'mutual' ? mutualSongs : allSongs;
+      const queueContainer = document.getElementById('musicQueueList');
+
+      if (listToShow.length === 0) {
+        queueContainer.innerHTML = `<div class="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">Chưa có bài hát nào trong danh sách này.</div>`;
+      } else {
+        queueContainer.innerHTML = listToShow.map(song => {
+          const realIdx = sharedState.songs.findIndex(s => s.id === song.id);
+          const isPlaying = realIdx === sharedState.currentSongIndex;
+          const addedUser = getUserProfile(song.addedBy);
+          const likedByCurrent = song.likedBy.includes(currentUserKey);
+          const isMutual = song.likedBy.includes('me') && song.likedBy.includes('friend');
+          const commentCount = Array.isArray(song.comments) ? song.comments.length : 0;
+
+          return `
+            <div class="p-3 rounded-[16px] border transition flex items-center justify-between gap-2.5 ${
+              isPlaying ? 'bg-forest-subtle border-forest shadow-sm' : 'bg-white border-slate-100 hover:border-forest-light'
+            }">
+              <div onclick="playSongByIndex(${realIdx})" class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
+                <img src="https://img.youtube.com/vi/${song.videoId}/default.jpg" alt="thumb" class="w-12 h-9 object-cover rounded-lg shrink-0" />
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs font-bold text-ink truncate ${isPlaying ? 'text-forest' : ''}">${isPlaying ? '▶ ' : ''}${escapeHtml(song.title)}</p>
+                  <div class="flex items-center flex-wrap gap-2 text-[10px] text-slate-500 mt-0.5">
+                    <span class="inline-flex items-center gap-1">${getAvatarMarkup(addedUser.avatar, 'w-3.5 h-3.5 rounded-full')} ${addedUser.name}</span>
+                    <span>• 💬 ${commentCount}</span>
+                    ${isMutual ? '<span class="text-rose-600 font-bold">• ❤️ Cùng thích</span>' : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="toggleLikeSong('${song.id}')" class="px-2.5 py-1 rounded-full text-xs font-bold transition ${likedByCurrent ? 'bg-rose-100 text-rose-600' : 'bg-slate-100 text-slate-400 hover:text-rose-500'}">♥ ${song.likedBy.length}</button>
+                <button onclick="removeSong('${song.id}')" class="p-1.5 rounded-full text-slate-400 hover:text-rose-600">×</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const quickSelect = document.getElementById('studyQuickSongSelect');
+      if (quickSelect) {
+        quickSelect.innerHTML = sharedState.songs.map((s, idx) => `
+          <option value="${idx}" ${idx === sharedState.currentSongIndex ? 'selected' : ''}>🎵 ${escapeHtml(s.title)} (${(s.comments || []).length} bình luận)</option>
+        `).join('');
+      }
+      updateNowPlayingMetadata();
+    }
+
+    function renderSongComments(scrollToBottom = false) {
+      const song = sharedState.songs[sharedState.currentSongIndex];
+      const mainList = document.getElementById('mainSongCommentsList');
+      const miniList = document.getElementById('miniSongCommentsList');
+      if (!song) return;
+      if (!Array.isArray(song.comments)) song.comments = [];
+
+      const comments = song.comments;
+      document.getElementById('mainCommentCountBadge').textContent = `${comments.length} bình luận`;
+      document.getElementById('miniCommentCountBadge').textContent = comments.length;
+
+      if (comments.length === 0) {
+        const emptyHtml = `<div class="text-center py-6 px-3 rounded-2xl bg-forest-subtle/50 border border-dashed border-forest-light text-xs text-slate-400">Chưa có bình luận nào cho bài hát này.</div>`;
+        mainList.innerHTML = emptyHtml;
+        miniList.innerHTML = emptyHtml;
+        return;
+      }
+
+      const buildBubbles = (isCompact = false) => comments.map(c => {
+        const isMine = c.author === currentUserKey;
+        const userObj = getUserProfile(c.author);
+        const isNew = c.id === lastAddedCommentId;
+
+        return `
+          <div class="flex flex-col ${isMine ? 'items-end' : 'items-start'} ${isNew ? 'bubble-pop' : ''}">
+            <div class="flex items-center gap-1.5 mb-1 px-1">
+              <span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500">
+                ${getAvatarMarkup(userObj.avatar, 'w-3.5 h-3.5 rounded-full')}
+                <span>${userObj.name}</span>
+              </span>
+              <span class="text-[10px] text-slate-400">• ${escapeHtml(c.createdAt)}</span>
+              ${c.songTimestamp ? `<span class="text-[10px] font-mono font-bold px-2 rounded-full bg-amber-100 text-amber-800 border border-amber-200">⏱️ ${escapeHtml(c.songTimestamp)}</span>` : ''}
+              ${isMine ? `<button onclick="deleteSongComment('${c.id}')" class="text-[10px] font-bold text-rose-500 hover:underline ml-1">Xóa</button>` : ''}
+            </div>
+            <div class="max-w-[88%] ${isCompact ? 'px-3 py-1.5 text-[11px]' : 'px-4 py-2.5 text-xs'} rounded-2xl shadow-sm leading-relaxed ${
+              isMine ? 'bg-forest text-white' : 'bg-white text-ink border border-forest-light'
+            }">
+              ${escapeHtml(c.text)}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      mainList.innerHTML = buildBubbles(false);
+      miniList.innerHTML = buildBubbles(true);
+      if (scrollToBottom) {
+        mainList.scrollTop = mainList.scrollHeight;
+        miniList.scrollTop = miniList.scrollHeight;
+      }
+    }
+
+    function fillSuggestedTimestamp(inputId) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      const mins = String(Math.floor(Math.random() * 3) + 1).padStart(2, '0');
+      const secs = String(Math.floor(Math.random() * 50) + 10).padStart(2, '0');
+      input.value = `${mins}:${secs}`;
+      input.focus();
+    }
+
+    function handleAddSongComment(e, source = 'main') {
+      e.preventDefault();
+      const song = sharedState.songs[sharedState.currentSongIndex];
+      if (!song) return;
+
+      const textEl = document.getElementById(source === 'mini' ? 'miniCommentTextInput' : 'mainCommentTextInput');
+      const timeEl = document.getElementById(source === 'mini' ? 'miniCommentTimeInput' : 'mainCommentTimeInput');
+      const text = textEl.value.trim();
+      if (!text) return;
+
+      const newComment = {
+        id: 'c_' + Date.now(),
+        author: currentUserKey,
+        text,
+        songTimestamp: timeEl.value.trim() || '',
+        createdAt: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+      };
+
+      if (!Array.isArray(song.comments)) song.comments = [];
+      song.comments.push(newComment);
+      lastAddedCommentId = newComment.id;
+
+      persistState();
+      textEl.value = '';
+      timeEl.value = '';
+      renderSongComments(true);
+      renderMusicSection();
+
+      const mainPing = document.getElementById('mainNewCommentPing');
+      const miniPing = document.getElementById('miniNewCommentPing');
+      mainPing.classList.remove('hidden');
+      miniPing.classList.remove('hidden');
+      clearTimeout(window.__commentPingTimer);
+      window.__commentPingTimer = setTimeout(() => {
+        mainPing.classList.add('hidden');
+        miniPing.classList.add('hidden');
+      }, 3000);
+    }
+
+    function deleteSongComment(commentId) {
+      const song = sharedState.songs[sharedState.currentSongIndex];
+      if (!song || !Array.isArray(song.comments)) return;
+      const target = song.comments.find(c => c.id === commentId);
+      if (!target || target.author !== currentUserKey) return;
+      song.comments = song.comments.filter(c => c.id !== commentId);
+      persistState();
+      renderSongComments(false);
+      renderMusicSection();
+    }
+
+    function handleAddSong(e) {
+      e.preventDefault();
+      const title = document.getElementById('songTitleInput').value.trim();
+      const videoId = extractYouTubeId(document.getElementById('songUrlInput').value.trim());
+      if (!videoId) {
+        alert('Link YouTube hoặc Video ID không hợp lệ.');
+        return;
+      }
+
+      sharedState.songs.push({
+        id: 's_' + Date.now(),
+        videoId,
+        title,
+        addedBy: currentUserKey,
+        likedBy: [currentUserKey],
+        comments: []
+      });
+
+      document.getElementById('songTitleInput').value = '';
+      document.getElementById('songUrlInput').value = '';
+      loadSongIntoPlayers(sharedState.songs.length - 1, true, true);
+      showToast('Đã thêm bài hát mới!');
+    }
+
+    function playSongByIndex(idx, fromMiniPlayer = false) {
+      sharedState.currentSongIndex = idx;
+      const song = sharedState.songs[sharedState.currentSongIndex];
+      if (!song) return;
+      loadedSongVideoId = song.videoId;
+
+      if (fromMiniPlayer) {
+        document.getElementById('studyMiniYoutubeIframe').src = `https://www.youtube.com/embed/${song.videoId}?rel=0&autoplay=1`;
+        document.getElementById('mainYoutubeIframe').src = `https://www.youtube.com/embed/${song.videoId}?rel=0`;
+      } else {
+        document.getElementById('mainYoutubeIframe').src = `https://www.youtube.com/embed/${song.videoId}?rel=0&autoplay=1`;
+        document.getElementById('studyMiniYoutubeIframe').src = `https://www.youtube.com/embed/${song.videoId}?rel=0`;
+      }
+
+      persistState();
+      renderMusicSection();
+      renderSongComments();
+      updatePillBarStats();
+    }
+
+    function playNextSong(fromMini = false) {
+      playSongByIndex((sharedState.currentSongIndex + 1) % sharedState.songs.length, fromMini);
+    }
+
+    function playPrevSong(fromMini = false) {
+      playSongByIndex((sharedState.currentSongIndex - 1 + sharedState.songs.length) % sharedState.songs.length, fromMini);
+    }
+
+    function syncMiniPlayerWithMain() { playSongByIndex(sharedState.currentSongIndex, true); }
+
+    function toggleLikeSong(songId) {
+      const song = sharedState.songs.find(s => s.id === songId);
+      if (!song) return;
+      if (song.likedBy.includes(currentUserKey)) {
+        song.likedBy = song.likedBy.filter(u => u !== currentUserKey);
+      } else {
+        song.likedBy.push(currentUserKey);
+      }
+      persistState();
+      renderMusicSection();
+    }
+
+    function toggleLikeCurrentSong() {
+      const song = sharedState.songs[sharedState.currentSongIndex];
+      if (song) toggleLikeSong(song.id);
+    }
+
+    function removeSong(songId) {
+      if (sharedState.songs.length <= 1) {
+        alert('Hãy giữ lại ít nhất 1 bài hát trong danh sách phát nhé!');
+        return;
+      }
+      sharedState.songs = sharedState.songs.filter(s => s.id !== songId);
+      if (sharedState.currentSongIndex >= sharedState.songs.length) sharedState.currentSongIndex = 0;
+      persistState();
+      renderMusicSection();
+      renderSongComments();
+    }
+
+    // ================= TÍNH NĂNG 6: PHÒNG HỌC CHUNG ĐỒNG BỘ REAL-TIME =================
+    function toggleJoinSound() {
+      SoundService.enabled = !SoundService.enabled;
+      const label = document.getElementById('joinSoundLabel');
+      label.textContent = SoundService.enabled ? 'Âm báo: Bật' : 'Âm báo: Tắt';
+      if (SoundService.enabled) SoundService.playJoinChime();
+    }
+
+    function updateJoinSoundVolume(val) {
+      SoundService.volume = parseFloat(val);
+    }
+
+    function getLiveTimerSnapshot() {
+      const sr = sharedState.studyRoom;
+      const elapsedSinceStart = (sr.isTimerRunning && sr.timerStartedAt)
+        ? Math.max(0, Math.floor((Date.now() - sr.timerStartedAt) / 1000))
+        : 0;
+
+      const currentSessionSeconds = (sr.timerBaseSeconds || 0) + elapsedSinceStart;
+
+      let pomRemaining = (sr.pomodoroBaseRemaining ?? 25 * 60) - elapsedSinceStart;
+      let isBreak = Boolean(sr.isPomodoroBreak);
+      if (sr.timerMode === 'pomodoro' && sr.isTimerRunning && pomRemaining <= 0) {
+        isBreak = !isBreak;
+        pomRemaining = (isBreak ? 5 : 25) * 60;
+        sr.isPomodoroBreak = isBreak;
+        sr.pomodoroBaseRemaining = pomRemaining;
+        sr.timerStartedAt = Date.now();
+        sr.timerBaseSeconds = currentSessionSeconds;
+        persistState();
+      }
+
+      return { currentSessionSeconds, pomRemaining: Math.max(0, pomRemaining), isBreak };
+    }
+
+    function tickStudyClockUI() {
+      if (!currentUserKey) return;
+      const sr = sharedState.studyRoom;
+      const { currentSessionSeconds, pomRemaining, isBreak } = getLiveTimerSnapshot();
+
+      const display = document.getElementById('studyTimerDisplay');
+      const badge = document.getElementById('pomodoroPhaseBadge');
+
+      if (sr.timerMode === 'stopwatch') {
+        const hrs = String(Math.floor(currentSessionSeconds / 3600)).padStart(2, '0');
+        const mins = String(Math.floor((currentSessionSeconds % 3600) / 60)).padStart(2, '0');
+        const secs = String(currentSessionSeconds % 60).padStart(2, '0');
+        display.textContent = `${hrs}:${mins}:${secs}`;
+        badge.classList.add('hidden');
+      } else {
+        const mins = String(Math.floor(pomRemaining / 60)).padStart(2, '0');
+        const secs = String(pomRemaining % 60).padStart(2, '0');
+        display.textContent = `00:${mins}:${secs}`;
+        badge.classList.remove('hidden');
+        badge.textContent = isBreak ? '☕ Nghỉ giải lao (5 phút)' : '🍅 Phiên tập trung (25 phút)';
+      }
+
+      const totalMins = Math.floor(((sr.totalSecondsAccumulated || 0) + currentSessionSeconds) / 60);
+      document.getElementById('totalAccumulatedStudyTime').textContent = `${totalMins} phút`;
+
+      if (sr.isTimerRunning && Date.now() - lastAccumulatedTick >= 30000) {
+        lastAccumulatedTick = Date.now();
+        sr.totalSecondsAccumulated = (sr.totalSecondsAccumulated || 0) + 30;
+        persistState();
+      }
+    }
+
+    function renderStudyRoom() {
+      const sr = sharedState.studyRoom;
+      const isMeIn = currentUserKey === 'me' ? sr.meInRoom : sr.friendInRoom;
+      const myProfile = getUserProfile(currentUserKey);
+
+      const btnJoin = document.getElementById('btnToggleStudyRoom');
+      if (isMeIn) {
+        btnJoin.className = 'px-6 py-3 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-sm font-extrabold transition shadow-md flex items-center gap-2 w-fit';
+        btnJoin.innerHTML = `<i data-lucide="log-out" class="w-4 h-4"></i><span>Rời phòng học (${myProfile.name})</span>`;
+      } else {
+        btnJoin.className = 'px-6 py-3 rounded-full bg-forest hover:bg-forest-dark text-white text-sm font-extrabold transition shadow-md flex items-center gap-2 w-fit';
+        btnJoin.innerHTML = `<i data-lucide="door-open" class="w-4 h-4"></i><span>Vào phòng học ngay (${myProfile.name})</span>`;
+      }
+
+      const countInRoom = (sr.meInRoom ? 1 : 0) + (sr.friendInRoom ? 1 : 0);
+      document.getElementById('studyPresenceSummary').textContent = `${countInRoom}/2 đang trong phòng`;
+
+      const participants = [
+        { key: 'me', user: getUserProfile('me'), inRoom: sr.meInRoom, status: sr.meStatus },
+        { key: 'friend', user: getUserProfile('friend'), inRoom: sr.friendInRoom, status: sr.friendStatus }
+      ];
+
+      document.getElementById('studyUsersCards').innerHTML = participants.map(p => `
+        <div class="p-3.5 rounded-[18px] border transition flex items-center justify-between gap-3 ${
+          p.inRoom ? 'bg-forest-subtle border-forest/30 shadow-xs' : 'bg-slate-50 border-slate-200/70 opacity-70'
+        }">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-2xl bg-white shadow-sm flex items-center justify-center overflow-hidden relative shrink-0">
+              ${getAvatarMarkup(p.user.avatar, 'w-full h-full rounded-2xl')}
+              <span class="w-3 h-3 rounded-full border-2 border-white absolute -bottom-0.5 -right-0.5 ${p.inRoom ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-extrabold text-ink">${p.user.name}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${p.inRoom ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'}">
+                  ${p.inRoom ? 'Đang ngồi học' : 'Vắng mặt'}
+                </span>
+              </div>
+              <p class="text-xs text-slate-600 truncate mt-0.5">${escapeHtml(p.status)}</p>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('myStudyStatusInput').value = currentUserKey === 'me' ? sr.meStatus : sr.friendStatus;
+
+      document.getElementById('modeStopwatchBtn').className = sr.timerMode === 'stopwatch'
+        ? 'px-3 py-1 rounded-full bg-forest text-white transition'
+        : 'px-3 py-1 rounded-full text-slate-600 hover:text-forest transition';
+      document.getElementById('modePomodoroBtn').className = sr.timerMode === 'pomodoro'
+        ? 'px-3 py-1 rounded-full bg-forest text-white transition'
+        : 'px-3 py-1 rounded-full text-slate-600 hover:text-forest transition';
+
+      document.getElementById('timerPauseLabel').textContent = sr.isTimerRunning ? 'Tạm dừng' : ((sr.timerBaseSeconds || 0) > 0 ? 'Tiếp tục' : 'Bắt đầu');
+      document.getElementById('studySessionNote').textContent = sr.isTimerRunning
+        ? 'Đồng hồ đang chạy đồng bộ — chúc hai bạn học thật tập trung!'
+        : 'Bấm "Vào phòng học" hoặc "Bắt đầu" để tính giờ học.';
+
+      tickStudyClockUI();
+      lucide.createIcons();
+    }
+
+    function toggleJoinStudyRoom() {
+      const sr = sharedState.studyRoom;
+      const joining = currentUserKey === 'me' ? !sr.meInRoom : !sr.friendInRoom;
+
+      if (currentUserKey === 'me') sr.meInRoom = joining;
+      else sr.friendInRoom = joining;
+
+      prevPresence = { meInRoom: sr.meInRoom, friendInRoom: sr.friendInRoom };
+
+      if (joining) {
+        SoundService.playJoinChime();
+        if (!sr.isTimerRunning) startStudyTimer(false);
+      } else {
+        SoundService.playLeaveChime();
+        if (!sr.meInRoom && !sr.friendInRoom && sr.isTimerRunning) {
+          pauseStudyTimer(false);
+        }
+      }
+
+      persistState();
+      renderStudyRoom();
+    }
+
+    function updateMyStudyStatus(e) {
+      e.preventDefault();
+      const val = document.getElementById('myStudyStatusInput').value.trim();
+      if (!val) return;
+      if (currentUserKey === 'me') sharedState.studyRoom.meStatus = val;
+      else sharedState.studyRoom.friendStatus = val;
+      persistState();
+      renderStudyRoom();
+      showToast('Đã cập nhật trạng thái học tập!');
+    }
+
+    function setTimerMode(mode) {
+      sharedState.studyRoom.timerMode = mode;
+      persistState();
+      renderStudyRoom();
+    }
+
+    function startStudyTimer(shouldSave = true) {
+      const sr = sharedState.studyRoom;
+      if (sr.isTimerRunning) return;
+      sr.isTimerRunning = true;
+      sr.timerStartedAt = Date.now();
+      lastAccumulatedTick = Date.now();
+      if (shouldSave) {
+        persistState();
+        renderStudyRoom();
+      }
+    }
+
+    function pauseStudyTimer(shouldSave = true) {
+      const sr = sharedState.studyRoom;
+      if (!sr.isTimerRunning) return;
+      const snap = getLiveTimerSnapshot();
+      sr.timerBaseSeconds = snap.currentSessionSeconds;
+      sr.pomodoroBaseRemaining = snap.pomRemaining;
+      sr.isTimerRunning = false;
+      sr.timerStartedAt = null;
+      if (shouldSave) {
+        persistState();
+        renderStudyRoom();
+      }
+    }
+
+    function toggleTimerPause() {
+      if (sharedState.studyRoom.isTimerRunning) pauseStudyTimer(true);
+      else startStudyTimer(true);
+    }
+
+    function resetStudyTimer() {
+      const sr = sharedState.studyRoom;
+      sr.isTimerRunning = false;
+      sr.timerStartedAt = null;
+      sr.timerBaseSeconds = 0;
+      sr.pomodoroBaseRemaining = 25 * 60;
+      sr.isPomodoroBreak = false;
+      persistState();
+      renderStudyRoom();
+    }
+
+    // ================= 7. HỖ TRỢ PROFILE CÁ NHÂN HÓA VÀ CÀI ĐẶT =================
+    function openSettingsModal() {
+      if (!currentUserKey) return;
+      const profile = getUserProfile(currentUserKey);
+      tempSettingsAvatar = profile.avatar;
+
+      document.getElementById('settingsDisplayNameInput').value = profile.name;
+      document.getElementById('settingsRoleInput').value = profile.role;
+      document.getElementById('settingsAvatarPreview').innerHTML = getAvatarMarkup(profile.avatar, 'w-16 h-16 rounded-2xl');
+
+      document.getElementById('settingsSoundToggle').checked = SoundService.enabled;
+      document.getElementById('settingsVolumeSlider').value = SoundService.volume;
+
+      const currentThemeKey = userDataState[currentUserKey]?.theme || 'forest';
+      const container = document.getElementById('settingsThemeOptions');
+      container.innerHTML = Object.entries(THEMES).map(([key, t]) => `
+        <button
+          type="button"
+          onclick="selectUserTheme('${key}')"
+          class="p-2.5 rounded-xl border text-left flex items-center gap-2 transition ${
+            key === currentThemeKey ? 'border-forest bg-white shadow-sm ring-2 ring-forest/30' : 'border-slate-200 bg-white/70 hover:border-forest/50'
+          }">
+          <span class="w-4 h-4 rounded-full shrink-0" style="background-color: ${t.dot}"></span>
+          <span class="text-xs font-bold text-ink truncate">${t.name}</span>
+        </button>
+      `).join('');
+
+      document.getElementById('settingsModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settingsModal').classList.add('hidden');
+    }
+
+    function setAvatarPreset(emoji) {
+      tempSettingsAvatar = emoji;
+      document.getElementById('settingsAvatarPreview').innerHTML = getAvatarMarkup(emoji, 'w-16 h-16 rounded-2xl');
+    }
+
+    function resetToDefaultAvatar() {
+      const def = USERS_META[currentUserKey]?.avatar || '🌿';
+      setAvatarPreset(def);
+    }
+
+    /**
+     * XỬ LÝ CHỌN FILE ẢNH AVATAR TỪ MÁY TÍNH
+     * Tự động crop vuông và nén nhỏ bằng HTML5 Canvas (~120x120 JPEG ~10KB)
+     * Đảm bảo an toàn dung lượng localStorage và Firebase Realtime Database
+     */
+    function handleAvatarFileSelect(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      if (!file.type.startsWith('image/')) {
+        alert('Vui lòng chọn một file hình ảnh hợp lệ (PNG, JPG, WEBP, ...)!');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const size = 120; // Kích thước chuẩn cho avatar
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+
+          // Center crop vuông
+          const minDim = Math.min(img.width, img.height);
+          const sx = (img.width - minDim) / 2;
+          const sy = (img.height - minDim) / 2;
+
+          ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
+
+          // Nén thành ảnh JPEG chất lượng 82% siêu nhẹ
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          tempSettingsAvatar = compressedDataUrl;
+          document.getElementById('settingsAvatarPreview').innerHTML = getAvatarMarkup(compressedDataUrl, 'w-16 h-16 rounded-2xl');
+          showToast('Đã tải và tối ưu ảnh avatar thành công!');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function toggleSoundFromSettings(isChecked) {
+      SoundService.enabled = isChecked;
+      const label = document.getElementById('joinSoundLabel');
+      if (label) label.textContent = isChecked ? 'Âm báo: Bật' : 'Âm báo: Tắt';
+    }
+
+    function handleSaveSettings(e) {
+      e.preventDefault();
+      if (!currentUserKey) return;
+
+      const newName = document.getElementById('settingsDisplayNameInput').value.trim();
+      const newRole = document.getElementById('settingsRoleInput').value.trim();
+
+      if (!userDataState[currentUserKey]) {
+        userDataState[currentUserKey] = { theme: 'forest', todos: [] };
+      }
+
+      userDataState[currentUserKey].profile = {
+        name: newName || USERS_META[currentUserKey].name,
+        avatar: tempSettingsAvatar,
+        role: newRole || USERS_META[currentUserKey].role
+      };
+
+      persistState();
+
+      updateUserHeaderDisplay();
+      renderStudyRoom();
+      renderNotes();
+      renderDocs();
+      renderGallery();
+      renderTodos();
+      renderMusicSection();
+
+      closeSettingsModal();
+      showToast('Đã lưu thông tin cá nhân hóa của bạn!');
+    }
+
+    function updateUserHeaderDisplay() {
+      if (!currentUserKey) return;
+      const p = getUserProfile(currentUserKey);
+      const avatarEl = document.getElementById('navUserAvatar');
+      const nameEl = document.getElementById('navUserName');
+      const roleEl = document.getElementById('navUserRole');
+      const todoOwnerEl = document.getElementById('todoOwnerName');
+
+      if (avatarEl) avatarEl.innerHTML = getAvatarMarkup(p.avatar, 'w-6 h-6 rounded-full');
+      if (nameEl) nameEl.textContent = p.name;
+      if (roleEl) roleEl.textContent = p.role;
+      if (todoOwnerEl) todoOwnerEl.textContent = p.name;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+</html>
